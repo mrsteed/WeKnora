@@ -451,6 +451,30 @@ func TestMaterializeStorageImagesRewritesProviderMarkdownAndHTMLImages(t *testin
 	}
 }
 
+func TestMaterializeMessageImagesUsesRequestAuthorization(t *testing.T) {
+	const allowed = "resource://allowed-image"
+	const denied = "resource://another-message-image"
+	ctx := WithStorageImageResolver(context.Background(), func(_ context.Context, reference string) ([]byte, bool) {
+		if reference == allowed {
+			return tinyPNGBytes(t), true
+		}
+		return nil, false
+	})
+	dir := t.TempDir()
+	content := "![allowed](" + allowed + ")\n![denied](" + denied + ")"
+	updated, err := materializeStorageImages(ctx, content, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(updated, "./export-images/image-001.png") || !strings.Contains(updated, denied) {
+		t.Fatalf("unexpected rewritten images: %s", updated)
+	}
+	files, err := os.ReadDir(filepath.Join(dir, "export-images"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("expected only the authorized image to be materialized: %v, %v", files, err)
+	}
+}
+
 func TestPreparePDFDocumentMaterializesProviderImages(t *testing.T) {
 	assetRoot := t.TempDir()
 	stylePath := filepath.Join(assetRoot, "pdf.css")
