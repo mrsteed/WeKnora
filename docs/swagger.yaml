@@ -11556,6 +11556,12 @@ definitions:
         - docx
         - xlsx
         type: string
+      message_id:
+        maxLength: 64
+        type: string
+      session_id:
+        maxLength: 64
+        type: string
     required:
     - content
     - format

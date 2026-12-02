@@ -334,6 +334,7 @@ func NewRouter(params RouterParams) *gin.Engine {
 		params.SystemHandler.BindDeploymentCapabilities(deploymentCapabilitiesFromRouter(params))
 		RegisterSystemRoutes(v1, params.SystemHandler, rbacGuards)
 		if params.ExportHandler != nil {
+			params.ExportHandler.ImageFromMessage = exportMessageImage(params)
 			exports := v1.Group("/export", rbacGuards.Viewer())
 			exports.GET("/capabilities", params.ExportHandler.ExportCapabilities)
 			exports.POST("/document", params.ExportHandler.ExportDocument)

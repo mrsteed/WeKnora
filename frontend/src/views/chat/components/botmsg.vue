@@ -55,7 +55,7 @@
             <!-- 复制和添加到知识库按钮 - 非 Agent 模式下显示 -->
             <div v-if="answerFullyRendered && (content || session.content)" class="answer-toolbar"
                 :class="{ 'answer-toolbar--persistent': hasArtifacts || artifactsCollecting }">
-                <ExportDropdown v-if="!embeddedMode" :content="resolveChatExportContent(session, content || session.content || '')" />
+                <ExportDropdown v-if="!embeddedMode" :message-source="protectedFileAccess" :content="resolveChatExportContent(session, content || session.content || '')" />
                 <t-tooltip v-if="canFork" :content="forkTooltip">
                     <t-button size="small" variant="outline" shape="round" @click.stop="emitFork">
                         <ChatActionIcon name="git-branch" />

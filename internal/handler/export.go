@@ -30,7 +30,9 @@ const (
 )
 
 // ExportHandler handles HTTP requests for document export
-type ExportHandler struct{}
+type ExportHandler struct {
+	ImageFromMessage func(context.Context, string, string, string, int64) ([]byte, bool)
+}
 
 // NewExportHandler creates a new export handler instance
 func NewExportHandler() *ExportHandler {
@@ -45,6 +47,8 @@ type ExportDocumentRequest struct {
 	Format string `json:"format" binding:"required,oneof=markdown pdf docx xlsx"`
 	// Optional filename prefix
 	FilenamePrefix string `json:"filename_prefix,omitempty"`
+	SessionID      string `json:"session_id,omitempty" binding:"omitempty,max=64"`
+	MessageID      string `json:"message_id,omitempty" binding:"omitempty,max=64"`
 }
 
 // ExportDocument godoc
@@ -126,6 +130,20 @@ func (h *ExportHandler) ExportDocument(c *gin.Context) {
 
 	exportCtx, cancel := context.WithTimeout(ctx, policy.Timeout)
 	defer cancel()
+
+	if h.ImageFromMessage != nil && req.SessionID != "" && req.MessageID != "" {
+		remaining := int64(16 << 20)
+		exportCtx = export.WithStorageImageResolver(exportCtx, func(ctx context.Context, reference string) ([]byte, bool) {
+			if remaining == 0 {
+				return nil, false
+			}
+			data, ok := h.ImageFromMessage(ctx, req.SessionID, req.MessageID, reference, remaining)
+			if ok {
+				remaining -= int64(len(data))
+			}
+			return data, ok
+		})
+	}
 
 	var (
 		data        []byte

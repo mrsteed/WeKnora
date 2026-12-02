@@ -206,11 +206,17 @@ const normalizeCapability = (
  * Content-Disposition 响应头（全局 axios 实例的响应拦截器会抹掉响应头，
  * 拿不到这里需要的服务端文件名）。
  */
+export interface ExportMessageSource {
+  sessionId: string;
+  messageId: string;
+}
+
 const postExportDocument = async (
   content: string,
   format: ExportFormat,
   prefix: string,
   exportApiBase?: string,
+  source?: ExportMessageSource,
 ): Promise<{ blob: Blob; filename?: string }> => {
   const token = localStorage.getItem('weknora_token');
   const tenantId = localStorage.getItem('weknora_selected_tenant_id');
@@ -221,7 +227,13 @@ const postExportDocument = async (
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(tenantId ? { 'X-Tenant-ID': tenantId } : {}),
     },
-    body: JSON.stringify({ content, format, filename_prefix: prefix }),
+    body: JSON.stringify({
+      content,
+      format,
+      filename_prefix: prefix,
+      session_id: source?.sessionId,
+      message_id: source?.messageId,
+    }),
   });
 
   const blob = await res.blob();
@@ -252,10 +264,11 @@ const exportViaBackend = async (
   format: ExportFormat,
   prefix: string,
   exportApiBase?: string,
+  source?: ExportMessageSource,
 ): Promise<void> => {
   let result: { blob: Blob; filename?: string };
   try {
-    result = await postExportDocument(content, format, prefix, exportApiBase);
+    result = await postExportDocument(content, format, prefix, exportApiBase, source);
   } catch (error) {
     throw normalizeExportError(error);
   }
@@ -281,15 +294,19 @@ export const exportAsMarkdown = async (content: string, prefix?: string, exportA
 /**
  * 导出为 PDF 文件。
  */
-export const exportAsPDF = async (content: string, prefix?: string, exportApiBase?: string): Promise<void> => {
-  await exportViaBackend(content, 'pdf', deriveExportFilename(content, prefix), exportApiBase);
+export const exportAsPDF = async (
+  content: string, prefix?: string, exportApiBase?: string, source?: ExportMessageSource,
+): Promise<void> => {
+  await exportViaBackend(content, 'pdf', deriveExportFilename(content, prefix), exportApiBase, source);
 };
 
 /**
  * 导出为 Word DOCX 文件。
  */
-export const exportAsWord = async (content: string, prefix?: string, exportApiBase?: string): Promise<void> => {
-  await exportViaBackend(content, 'docx', deriveExportFilename(content, prefix), exportApiBase);
+export const exportAsWord = async (
+  content: string, prefix?: string, exportApiBase?: string, source?: ExportMessageSource,
+): Promise<void> => {
+  await exportViaBackend(content, 'docx', deriveExportFilename(content, prefix), exportApiBase, source);
 };
 
 /**

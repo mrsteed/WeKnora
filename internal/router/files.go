@@ -421,39 +421,68 @@ func newMessageScopedFileServeHandler(
 func serveAuthorizedFile(c *gin.Context, file access.FileAccess, tenants interfaces.TenantService,
 	global interfaces.FileService, resolver interfaces.StorageBackendResolver, tag string,
 ) {
-	ctx := types.WithExecutionTenant(c.Request.Context(), file.OwnerTenantID)
+	reader, status := openAuthorizedFile(c.Request.Context(), file, tenants, global, resolver, tag)
+	if reader == nil {
+		c.Status(status)
+		return
+	}
+	if err := filetransport.Serve(c.Writer, c.Request, reader, filetransport.Options{
+		Filename: file.Filename, CacheControl: "private, no-store",
+	}); err != nil {
+		logger.Warnf(c.Request.Context(), "%s stream failed: %v", tag, err)
+	}
+}
+
+func openAuthorizedFile(ctx context.Context, file access.FileAccess, tenants interfaces.TenantService,
+	global interfaces.FileService, resolver interfaces.StorageBackendResolver, tag string,
+) (io.ReadCloser, int) {
+	ctx = types.WithExecutionTenant(ctx, file.OwnerTenantID)
 	tenant, err := tenants.GetTenantByID(ctx, file.OwnerTenantID)
 	if err != nil || tenant == nil {
-		c.Status(http.StatusNotFound)
-		return
+		return nil, http.StatusNotFound
 	}
 	backendID, provider := parseStorageTarget(file.Path)
 	if file.StorageBackendID != "" {
 		backendID = file.StorageBackendID
 	}
 	svc, _, ok := filesvc.ResolveTenantFileServiceWithFallback(
-		ctx,
-		tag,
-		tenant,
-		backendID,
-		provider,
-		localStorageAbsDir(),
-		resolver,
-		global,
-	)
+		ctx, tag, tenant, backendID, provider, localStorageAbsDir(), resolver, global)
 	if !ok {
-		c.Status(http.StatusBadRequest)
-		return
+		return nil, http.StatusBadRequest
 	}
 	reader, err := svc.GetFile(ctx, file.Path)
 	if err != nil {
-		c.Status(http.StatusNotFound)
-		return
+		return nil, http.StatusNotFound
 	}
-	if err := filetransport.Serve(c.Writer, c.Request, reader, filetransport.Options{
-		Filename: file.Filename, CacheControl: "private, no-store",
-	}); err != nil {
-		logger.Warnf(ctx, "%s stream failed: %v", tag, err)
+	return reader, http.StatusOK
+}
+
+func exportMessageImage(params RouterParams) func(context.Context, string, string, string, int64) ([]byte, bool) {
+	return func(ctx context.Context, sessionID, messageID, reference string, budget int64) ([]byte, bool) {
+		file, err := access.ResolveMessageFile(ctx, sessionID, messageID, reference, params.MessageService,
+			params.AgentShareService, params.ResourceCatalog, access.MessageKBShareAuthorizer{
+				ShareGuard: params.KBShareService, KBs: params.KBService, Knowledges: params.KnowledgeService,
+			})
+		if err != nil {
+			return nil, false
+		}
+		reader, _ := openAuthorizedFile(ctx, file, params.TenantService, params.FileService,
+			params.StorageBackendResolver, "export image")
+		if reader == nil {
+			return nil, false
+		}
+		defer reader.Close()
+		limit := min(budget, 5<<20)
+		data, err := io.ReadAll(io.LimitReader(reader, limit+1))
+		if err != nil || int64(len(data)) > limit {
+			return nil, false
+		}
+		switch http.DetectContentType(data) {
+		case "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp":
+			return data, true
+		default:
+			return nil, false
+		}
 	}
 }
 

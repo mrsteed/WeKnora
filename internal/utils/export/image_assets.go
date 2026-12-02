@@ -16,6 +16,12 @@ import (
 
 var StorageImageResolver func(ctx context.Context, storageURL string) ([]byte, bool)
 
+type storageImageResolverKey struct{}
+
+func WithStorageImageResolver(ctx context.Context, resolver func(context.Context, string) ([]byte, bool)) context.Context {
+	return context.WithValue(ctx, storageImageResolverKey{}, resolver)
+}
+
 var providerHTMLImageSrcPattern = regexp.MustCompile(`(?i)<img\b([^>]*?)\bsrc\s*=\s*['"]([^'"]+)['"]([^>]*)>`)
 var inlineMathSpanPattern = regexp.MustCompile(`\$[^$\n]+\$`)
 var texCommandEscapePattern = regexp.MustCompile(`\\\\([A-Za-z]+)`)
@@ -188,11 +194,15 @@ func (r *exportImageAssetRewriter) materialize(storageURL string) (string, bool,
 		return relPath, true, nil
 	}
 
-	if StorageImageResolver == nil {
+	resolver, _ := r.ctx.Value(storageImageResolverKey{}).(func(context.Context, string) ([]byte, bool))
+	if resolver == nil {
+		resolver = StorageImageResolver
+	}
+	if resolver == nil {
 		return "", false, nil
 	}
 
-	data, ok := StorageImageResolver(r.ctx, storageURL)
+	data, ok := resolver(r.ctx, storageURL)
 	if !ok || len(data) == 0 {
 		logger.Warnf(r.ctx, "[Export] failed to resolve storage image: %s", storageURL)
 		return "", false, nil
@@ -284,7 +294,7 @@ func exportImageExt(storageURL string, data []byte) string {
 
 func isProviderStorageURL(raw string) bool {
 	lower := strings.ToLower(strings.TrimSpace(raw))
-	for _, prefix := range []string{"local://", "minio://", "cos://", "tos://", "s3://", "obs://", "oss://", "ks3://"} {
+	for _, prefix := range []string{"resource://", "local://", "minio://", "cos://", "tos://", "s3://", "obs://", "oss://", "ks3://"} {
 		if strings.HasPrefix(lower, prefix) {
 			return true
 		}

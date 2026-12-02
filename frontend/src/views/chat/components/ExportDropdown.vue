@@ -47,6 +47,7 @@ import {
   getExportCapabilities,
   type ExportCapabilities,
   type ExportFormat,
+  type ExportMessageSource,
 } from '@/utils/exportUtils';
 
 interface Props {
@@ -55,6 +56,7 @@ interface Props {
   filenamePrefix?: string;
   disabled?: boolean;
   exportApiBase?: string;
+  messageSource?: ExportMessageSource;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -140,13 +142,13 @@ const handleExport = async (format: ExportFormat) => {
     const prefix = props.filenamePrefix || undefined;
     switch (format) {
       case 'pdf':
-        await exportAsPDF(content, prefix, props.exportApiBase || undefined);
+        await exportAsPDF(content, prefix, props.exportApiBase || undefined, props.messageSource);
         break;
       case 'markdown':
         await exportAsMarkdown(content, prefix, props.exportApiBase || undefined);
         break;
       case 'docx':
-        await exportAsWord(content, prefix, props.exportApiBase || undefined);
+        await exportAsWord(content, prefix, props.exportApiBase || undefined, props.messageSource);
         break;
       case 'xlsx':
         await exportAsXLSX(content, prefix, props.exportApiBase || undefined);

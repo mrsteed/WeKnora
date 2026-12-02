@@ -40445,6 +40445,14 @@
                         "docx",
                         "xlsx"
                     ]
+                },
+                "message_id": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "session_id": {
+                    "type": "string",
+                    "maxLength": 64
                 }
             }
         },
