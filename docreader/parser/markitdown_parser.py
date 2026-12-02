@@ -115,11 +115,9 @@ class StdMarkitdownParser(BaseParser):
         if ext and not ext.startswith("."):
             ext = "." + ext
 
-        # Embedded data URIs can make spreadsheet output and subsequent chunking
-        # disproportionately expensive. XLSX conversion therefore starts with
-        # them disabled; all other formats retain the historical image-first
-        # behavior and its single bounded fallback.
-        first_keep_data_uris = not xlsx
+        # Large embedded data URIs make spreadsheet output expensive. PPTX
+        # needs placeholders so images can be attached in slide order.
+        first_keep_data_uris = not xlsx and pptx_bytes is None
         with parser_worker_limit("markitdown", CONFIG.markitdown_max_workers):
             started = time.monotonic()
             try:
