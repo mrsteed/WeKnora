@@ -16,21 +16,24 @@ export const useOrgTreeStore = defineStore('orgTree', () => {
   const tree = ref<OrgTreeNode[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
+  let treeRequest = 0
 
   async function fetchTree() {
+    const request = ++treeRequest
     loading.value = true
     error.value = null
     try {
       const response = await getOrgTree()
+      if (request !== treeRequest) return
       if (response.success && response.data) {
         tree.value = response.data
       } else {
         error.value = response.message || 'Failed to fetch org tree'
       }
     } catch (e: any) {
-      error.value = e.message || 'Failed to fetch org tree'
+      if (request === treeRequest) error.value = e.message || 'Failed to fetch org tree'
     } finally {
-      loading.value = false
+      if (request === treeRequest) loading.value = false
     }
   }
 
@@ -154,6 +157,8 @@ export const useOrgTreeStore = defineStore('orgTree', () => {
   }
 
   function clearState() {
+    treeRequest++
+    loading.value = false
     tree.value = []
     error.value = null
   }

@@ -304,6 +304,13 @@ export const useAuthStore = defineStore('auth', () => {
     }
     if (tenantChanged) {
       clearTenantScopedClientState()
+      useOrganizationStore().clearState()
+      useOrgTreeStore().clearState()
+      const setup = useWorkspaceSetupStore()
+      const activeTenantId = tenantId ?? Number(tenant.value?.id)
+      if (setup.pending && setup.pending.tenantId !== activeTenantId) {
+        setup.clear()
+      }
     }
   }
 

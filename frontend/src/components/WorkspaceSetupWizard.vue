@@ -463,12 +463,14 @@ const runSetup = async () => {
   if (submitting.value || !pending.value) return
   if (!validateStepTwo()) return
 
-  const tenantId = pending.value.tenantId
+  const operation = pending.value
+  const isCurrentOperation = () => pending.value === operation
+  const tenantId = operation.tenantId
   const mode = form.personMode as WorkspaceBootstrapMode
   submitting.value = true
   try {
     const resp = await bootstrapWorkspace(tenantId, {
-      idempotency_key: pending.value.idempotencyKey,
+      idempotency_key: operation.idempotencyKey,
       mode,
       tenant_role: form.tenantRole,
       should_setup_org: form.shouldSetupOrg,
@@ -484,6 +486,7 @@ const runSetup = async () => {
       new_password: isNewMode.value ? form.newPassword : undefined,
     })
 
+    if (!isCurrentOperation()) return
     if (!resp.success || !resp.data) {
       throw resp
     }
@@ -491,7 +494,7 @@ const runSetup = async () => {
     const data = resp.data
     const resultRootOrg = data.root_org
       ? { id: data.root_org.id, name: data.root_org.name }
-      : (createdRootOrg.value || pending.value.createdRootOrg || null)
+      : (createdRootOrg.value || operation.createdRootOrg || null)
     createdRootOrg.value = resultRootOrg
     workspaceSetupStore.setCreatedRootOrg(resultRootOrg)
     if (resultRootOrg) {
@@ -510,9 +513,9 @@ const runSetup = async () => {
         // ignore clipboard failures here; the result step still exposes a copy button.
       }
     }
-    step.value = 2
+    if (isCurrentOperation()) step.value = 2
   } catch (err: any) {
-    MessagePlugin.error(resolveBootstrapErrorMessage(err))
+    if (isCurrentOperation()) MessagePlugin.error(resolveBootstrapErrorMessage(err))
   } finally {
     submitting.value = false
   }
