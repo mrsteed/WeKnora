@@ -1,0 +1,15 @@
+DROP TABLE tenant_bootstrap_operations;
+DROP TABLE organization_members;
+ALTER TABLE im_channels DROP COLUMN created_by;
+ALTER TABLE knowledges DROP COLUMN created_by;
+ALTER TABLE custom_agents DROP COLUMN organization_id;
+ALTER TABLE custom_agents DROP COLUMN visibility;
+ALTER TABLE knowledge_bases DROP COLUMN organization_id;
+ALTER TABLE knowledge_bases DROP COLUMN visibility;
+ALTER TABLE organizations DROP COLUMN sort_order;
+ALTER TABLE organizations DROP COLUMN level;
+ALTER TABLE organizations DROP COLUMN path;
+ALTER TABLE organizations DROP COLUMN parent_id;
+ALTER TABLE organizations DROP COLUMN tenant_id;
+ALTER TABLE users DROP COLUMN is_super_admin;
+ALTER TABLE users DROP COLUMN phone;
