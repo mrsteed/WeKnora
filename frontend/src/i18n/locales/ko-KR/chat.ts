@@ -126,6 +126,9 @@ export default {
     reconnectShort: '재연결 대기 중'
   },
   chat: {
+    "referenceDownloadDenied": "해당 문서 다운로드 권한이 없습니다. 지식 기반 관리자에게 문의해 주세요.",
+    "referenceSourceUnavailable": "해당 형식의 원문은 온라인 미리보기를 지원하지 않습니다. 인용 위치로 이동했으며, 인용 항목의 다운로드 버튼으로 원본 파일을 받을 수 있습니다.",
+
     memoryUsedCount: '기억 {count}개를 참고했습니다',
     memoryForget: '이 기억 삭제',
     memoryForgotten: '기억을 삭제했습니다',
@@ -362,7 +365,7 @@ export default {
     attachmentStillProcessing: '첨부 파일 {name}을(를) 아직 분석 중입니다'
   },
   createChat: {
-    title: '안녕하세요, WeKnora입니다 — 당신의 지식을 손끝에',
+    title: "안녕하세요, IntraMind입니다 — 당신의 지식을 손끝에",
     newSessionTitle: '새 세션',
     openProject: '프로젝트 선택',
     clearProject: '바인딩 해제',

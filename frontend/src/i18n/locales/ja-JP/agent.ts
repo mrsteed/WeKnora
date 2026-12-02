@@ -806,6 +806,13 @@ export default {
       enabled: 'エージェントを有効化しました'
     },
     editor: {
+      "visibilityLabel": "可視性",
+      "visibilityPrivate": "自分のみ",
+      "visibilityOrg": "組織に公開",
+      "visibilityGlobal": "ワークスペース全体に公開",
+      "visibilityTip": "組織に公開: 現在のアカウントが所属する組織とその子組織に表示されます。ワークスペース全体に公開: 現在のワークスペース内のすべての組織に表示されます。",
+      "orgRequired": "現在のアカウントはいずれの組織にも所属していないため、組織可視性は使用できません。",
+
       assistantChanged: 'アシスタントがこのエージェントを変更しました。最新の設定を確認するには、開き直してください。',
       assistantDeleted: 'アシスタントがこのエージェントを削除しました。',
       reasoningEffortUnsupported: '選択中のモデルは思考に対応していません。「オフ」以外は無視されます。',

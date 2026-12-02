@@ -335,24 +335,24 @@ export default {
   model: {
     reasoning: {
       levels: {
-        off: '끄기',
+        off: "꺼짐",
         auto: '자동',
         minimal: '최소',
         low: '낮음',
         medium: '중간',
         high: '높음',
         xhigh: '매우 높음',
-        max: '최대'
+        max: "최고"
       },
       levelDescriptions: {
-        off: '사고를 끄고 사고 파라미터를 보내지 않습니다',
-        auto: '공급사 기본 강도, 사고량은 모델이 결정합니다',
-        minimal: '최소 사고, 가장 빠른 응답',
-        low: '가벼운 사고',
-        medium: '중간 강도 사고',
-        high: '깊은 사고, 응답이 느려집니다',
-        xhigh: '매우 높은 사고 예산(일부 모델만)',
-        max: '최대 사고 예산(일부 모델만)'
+        off: "추론 없이 바로 답변",
+        auto: "모델이 필요한 만큼 추론 깊이를 결정",
+        minimal: "가장 짧은 추론, 가장 빠른 답변",
+        low: "간단한 질문용 가벼운 추론",
+        medium: "추론 깊이와 속도의 균형",
+        high: "복잡한 문제용 깊은 추론",
+        xhigh: "더 깊은 추론, 더 높은 토큰 소비",
+        max: "최고의 추론 — 최고 품질이지만 가장 느림"
       }
     },
     modelName: '모델 이름',

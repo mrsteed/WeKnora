@@ -71,9 +71,9 @@ export default {
     loadingInfo: '正在加载信息...',
     retry: '重试',
     versionLabel: '应用版本',
-    versionDescription: '当前应用服务（weknora-app）的版本号',
+    versionDescription: "当前应用服务的版本号",
     frontendVersionLabel: 'UI 版本',
-    frontendVersionDescription: '当前 UI 界面（weknora-ui）的构建版本号',
+    frontendVersionDescription: "当前 UI 界面的构建版本号",
     versionMismatch: '与应用版本不一致',
     buildTimeLabel: '构建时间',
     buildTimeDescription: '系统构建的时间',
@@ -210,7 +210,7 @@ export default {
         enable: '启用',
         disable: '停用',
         resetPassword: '重置密码',
-        confirmDisable: '确定停用账号 {name} 吗？将立即吊销其登录状态。',
+        confirmDisable: "确定停用账号 {name} 吗？",
         confirmEnable: '确定启用账号 {name} 吗？',
         enabledMsg: '已启用 {name}',
         disabledMsg: '已停用 {name}',
@@ -357,6 +357,10 @@ export default {
         }
       },
       keyLabels: {
+        "gallery": {
+          "policy": "图库属性策略",
+        },
+
         model: {
           max_concurrency: '模型默认并发上限'
         },

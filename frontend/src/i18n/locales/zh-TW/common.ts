@@ -120,6 +120,8 @@ export default {
     }
   },
   preview: {
+    "download": "下載文件",
+
     tab: '預覽',
     loading: '正在載入文件預覽...',
     loadFailed: '載入文件預覽失敗',
@@ -155,6 +157,14 @@ export default {
     pinned: '已置頂'
   },
   platform: {
+    "tagAnswer": "能回答 · 答案帶引用",
+    "tagReason": "能推理 · 多步拆解",
+    "tagGrow": "能自生長 · 自動 Wiki",
+    "tagPrivate": "全棧私有化",
+    "loginFeatAnswer": "多模態解析：PDF / 掃描件 / 表格 / 音視訊",
+    "loginFeatReason": "混合檢索：向量 + BM25 + 知識圖譜",
+    "loginFeatGrow": "自動 Wiki：知識自己生長",
+
     subtitle: '大型語言模型驅動的企業級知識框架',
     description: 'RAG 檢索、智慧代理推論、Wiki 知識庫，讓文件真正被理解和運用',
     rag: 'RAG 增強生成',
@@ -244,6 +254,80 @@ export default {
     languageSaved: '語言設定已儲存'
   },
   error: {
+    "generic": "操作失敗，請稍後重試",
+    "messages": {
+      "user": {
+        "invalid_credentials": "使用者名稱或密碼錯誤",
+        "account_disabled": "帳號已被停用",
+        "already_exists": "用戶已存在",
+        "username_exists": "使用者名稱已存在",
+        "email_exists": "郵箱已存在",
+        "phone_exists": "手機號已存在",
+      },
+      "bootstrap": {
+        "idempotency_key_reused": "本次初始化已完成，請重新整理後重新發起新的初始化流程",
+        "user_create_failed": "初始化失敗，請稍後重試",
+      },
+      "invite": {
+        "email_already_has_account": "該郵箱已存在帳號，請先登入後再加入空間",
+        "link_no_longer_valid_login": "邀請連結已失效，請登入您剛建立的帳號後繼續",
+      },
+      "tenant": {
+        "required": "請先選擇或建立空間",
+      },
+      "auth": {
+        "api_key_service_unavailable": "API Key 服務未設定",
+        "invalid_or_expired_token": "登入已失效，請重新登入",
+        "missing_authentication": "請先登入",
+        "invalid_workspace": "目前空間無效或不可用",
+        "not_member_of_target_workspace": "您不是目標空間成員",
+        "invalid_tenant_header": "空間標識無效",
+        "target_workspace_forbidden": "無權存取目標空間",
+        "invalid_api_key": "API Key 無效",
+        "invalid_api_key_scope": "API Key 作用域無效",
+        "workspace_switch_forbidden": "目前 API Key 不允許切換空間",
+      },
+      "embed": {
+        "channel_id_required": "缺少嵌入渠道 ID",
+        "token_required": "缺少嵌入發布令牌",
+        "invalid_channel_or_token": "嵌入渠道或令牌無效",
+        "channel_disabled": "該嵌入渠道已被停用",
+        "origin_not_allowed": "目前來源不在允許清單中",
+        "rate_limited": "請求過於頻繁，請稍後再試",
+        "workspace_unavailable": "目前空間暫時無法使用",
+      },
+      "system": {
+        "docreader": {
+          "addr_required": "請提供 DocReader 位址",
+          "addr_empty": "DocReader 位址不可為空",
+          "addr_invalid": "DocReader 位址無效",
+          "unavailable": "文件轉換服務暫時無法使用",
+          "reconnect_failed": "連線 DocReader 失敗",
+        },
+        "parser": {
+          "invalid_request_body": "請求體格式錯誤",
+        },
+        "storage": {
+          "invalid_request_body": "請求體格式錯誤",
+          "provider_disabled": "該儲存引擎已被停用",
+        },
+      },
+      "sandbox": {
+        "sandboxes_still_live": "該設定仍有執行中或已暫停的沙箱，請先結束或刪除相關工作階段，或建立一份新設定",
+        "sandbox_inventory_unverifiable": "無法連線該後端以確認是否仍有沙箱",
+        "sandbox_config_cordoned": "該設定正在被他人修改，請稍後重試",
+      },
+    },
+    "orgTree": {
+      "requestFailed": "組織架構操作失敗，請稍後重試",
+    },
+    "organization": {
+      "requestFailed": "共享空間操作失敗，請稍後重試",
+    },
+    "weknoraCloud": {
+      "saveCredentialsFailed": "儲存 WeKnoraCloud 憑證失敗",
+    },
+
     networkError: '網路錯誤，請檢查您的網路連結',
     requestTimeout: '請求超時，檔案較大或網路較慢時請稍後重試',
     invalidCredentials: '使用者名或密碼錯誤',
@@ -276,6 +360,8 @@ export default {
       deleteFailed: '刪除模型失敗'
     },
     auth: {
+      "autoSetupFailed": "自動初始化無法使用，請稍後重試",
+
       loginFailed: '登入失敗',
       registerFailed: '註冊失敗',
       getUserFailed: '獲取使用者資訊失敗',
@@ -626,15 +712,17 @@ export default {
       },
       knowledge: {
         title: '建立你的知識庫',
-        desc: '知識庫是一切的起點：上傳文件、網頁或 FAQ，WeKnora 會自動解析並建立索引。點擊這裡進入知識庫。'
+        desc: "知識庫是一切的起點：上傳文件、網頁或 FAQ，IntraMind 會自動解析並建立索引。點擊這裡進入知識庫。"
       },
       welcome: {
-        title: '歡迎使用 WeKnora',
+        title: "歡迎使用 IntraMind",
         desc: '只需幾步，帶你快速了解知識庫、對話與智慧代理的核心用法。點擊「下一步」開始。'
       }
     }
   },
   menu: {
+    "orgMemberManage": "組織管理",
+
     sessionInProgress: '會話進行中',
     sessionUnread: '有新回覆',
     knowledgeBase: '知識庫',

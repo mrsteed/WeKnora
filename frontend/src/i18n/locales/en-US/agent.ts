@@ -806,6 +806,13 @@ export default {
       enabled: 'Agent enabled'
     },
     editor: {
+      "visibilityLabel": "Visibility",
+      "visibilityPrivate": "Only me",
+      "visibilityOrg": "Organization",
+      "visibilityGlobal": "Global",
+      "visibilityTip": "Organization: visible to the current account's organization and its child organizations. Global: visible to all organizations in the current workspace.",
+      "orgRequired": "The current account is not assigned to any organization, so organization visibility cannot be used.",
+
       assistantChanged: 'The assistant changed this agent. Reopen it to see the latest settings.',
       assistantDeleted: 'The assistant deleted this agent.',
       reasoningEffortUnsupported: 'The selected model cannot think; every option except "Off" is ignored.',

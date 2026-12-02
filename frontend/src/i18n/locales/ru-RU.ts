@@ -1,3 +1,4 @@
+import intraMind from './ru-RU/intraMind.ts'
 import common from './ru-RU/common.ts'
 import auth from './ru-RU/auth.ts'
 import chat from './ru-RU/chat.ts'
@@ -9,6 +10,7 @@ import settings from './ru-RU/settings.ts'
 import system from './ru-RU/system.ts'
 
 export default {
+  ...intraMind,
   ...common,
   ...auth,
   ...chat,

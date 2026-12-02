@@ -210,7 +210,7 @@ export default {
         enable: 'Включить',
         disable: 'Отключить',
         resetPassword: 'Сбросить пароль',
-        confirmDisable: 'Отключить учётную запись {name}? Активные сеансы будут немедленно прекращены.',
+        confirmDisable: "Отключить аккаунт {name}?",
         confirmEnable: 'Включить учётную запись {name}?',
         enabledMsg: '{name} включён',
         disabledMsg: '{name} отключён',
@@ -357,6 +357,10 @@ export default {
         }
       },
       keyLabels: {
+        "gallery": {
+          "policy": "Политика атрибутов галереи",
+        },
+
         model: {
           max_concurrency: 'Лимит параллелизма модели по умолчанию'
         },

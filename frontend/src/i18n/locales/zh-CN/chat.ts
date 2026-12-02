@@ -126,6 +126,9 @@ export default {
     reconnectShort: '等待浏览器重连'
   },
   chat: {
+    "referenceDownloadDenied": "当前账号没有该文档的下载权限，请联系知识库管理员",
+    "referenceSourceUnavailable": "该格式的原文暂不支持在线预览，已为您定位到引用位置，可通过引用项的下载按钮获取原文文件",
+
     memoryUsedCount: '本次使用了 {count} 条记忆',
     memoryForget: '删除这条记忆',
     memoryForgotten: '已删除这条记忆',
@@ -362,7 +365,7 @@ export default {
     attachmentStillProcessing: '附件 {name} 仍在解析，请稍候'
   },
   createChat: {
-    title: 'Hi，我是 WeKnora，让你的知识触手可及',
+    title: "智枢，让数据资产沉淀，让知识触手可及！",
     newSessionTitle: '新会话',
     openProject: '选择项目',
     clearProject: '取消绑定',

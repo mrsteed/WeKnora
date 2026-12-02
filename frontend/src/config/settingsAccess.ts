@@ -26,16 +26,15 @@ export const SETTINGS_SECTION_MIN_ROLE: Record<string, SettingsRoleKey> = {
   userprofile: 'viewer',
   browserconnection: 'viewer',
   tenant: 'viewer',
-  members: 'viewer',
+  members: 'owner',
   mymemory: 'viewer',
   memory: 'admin',
   // Members read which model each feature falls back to; editing is Admin+ inside.
   defaults: 'viewer',
   // Everyone sets their own preferences; the workspace part is Admin+ inside.
   assistant: 'viewer',
-  // Every member fills in their own environment variables; the workspace-wide
-  // values stay on the Admin+ skills page.
-  envvars: 'viewer',
+  // The management entry is limited to workspace owners.
+  envvars: 'owner',
 }
 
 /**
@@ -54,3 +53,5 @@ export const SYSTEM_ADMIN_SETTINGS_SECTIONS = new Set([
   'platform-api-keys',
   'system-audit-log',
 ])
+
+export const SUPER_ADMIN_ONLY_SETTINGS_SECTIONS = new Set(['ollama', 'system'])

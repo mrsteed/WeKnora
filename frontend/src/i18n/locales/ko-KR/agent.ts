@@ -1820,6 +1820,13 @@ export default {
       capabilityUnconfigured: '미구성'
     },
     editor: {
+      "visibilityLabel": "가시성",
+      "visibilityPrivate": "나만 보기",
+      "visibilityOrg": "조직 공개",
+      "visibilityGlobal": "전체 공개",
+      "visibilityTip": "조직 공개: 현재 계정이 속한 조직과 그 하위 조직에 표시됩니다. 전체 공개: 현재 워크스페이스의 모든 조직에 표시됩니다.",
+      "orgRequired": "현재 계정이 어떤 조직에도 속해 있지 않아 조직 공개를 사용할 수 없습니다.",
+
       assistantChanged: '어시스턴트가 이 에이전트를 변경했습니다. 최신 설정을 보려면 다시 여세요.',
       assistantDeleted: '어시스턴트가 이 에이전트를 삭제했습니다.',
       reasoningEffortUnsupported: '선택한 모델은 사고를 지원하지 않습니다. "끄기" 외의 옵션은 무시됩니다.',

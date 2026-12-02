@@ -6,15 +6,6 @@
           <h2>{{ $t('agentEditor.im.title') }}</h2>
           <p class="section-description">
             {{ $t('agentEditor.im.description') }}
-            <a
-              :href="docsUrl('imIntegration')"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="doc-link"
-            >
-              {{ $t('agentEditor.im.docLink') }}
-              <t-icon name="link" class="link-icon" />
-            </a>
           </p>
         </div>
         <IMChannelPanel v-model:filter-agent-id="filterAgentId" />
@@ -46,7 +37,6 @@
 
       <ChromeExtensionLanding v-if="tab === 'chrome'" />
       <ClawSkillLanding v-if="tab === 'claw'" />
-      <CliIntegrationLanding v-if="tab === 'cli'" />
     </div>
   </div>
 </template>
@@ -60,9 +50,7 @@ import ApiIntegrationSettings from '@/views/integrations/ApiIntegrationSettings.
 import McpServerIntegrationSettings from '@/views/integrations/McpServerIntegrationSettings.vue'
 import ChromeExtensionLanding from '@/views/integrations/ChromeExtensionLanding.vue'
 import ClawSkillLanding from '@/views/integrations/ClawSkillLanding.vue'
-import CliIntegrationLanding from '@/views/integrations/CliIntegrationLanding.vue'
 import type { IntegrationTab } from '@/config/integrations'
-import { docsUrl } from '@/utils/docsUrl'
 
 const filterAgentId = ref('')
 

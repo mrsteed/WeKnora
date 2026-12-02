@@ -1820,6 +1820,13 @@ export default {
       capabilityUnconfigured: '未配置'
     },
     editor: {
+      "visibilityLabel": "可见性",
+      "visibilityPrivate": "仅自己可见",
+      "visibilityOrg": "组织可见",
+      "visibilityGlobal": "全局可见",
+      "visibilityTip": "组织可见：自己所属的组织及其子组织可见。全局可见：当前空间内所有组织可见。",
+      "orgRequired": "当前账号未加入任何组织，无法设置为组织可见",
+
       assistantChanged: '助手已修改此智能体，请重新打开以查看最新设置。',
       assistantDeleted: '助手已删除此智能体。',
       reasoningEffortUnsupported: '当前所选模型不支持思考，除「关闭」外的选项将被忽略。',

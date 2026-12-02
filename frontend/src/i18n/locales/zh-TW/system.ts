@@ -210,7 +210,7 @@ export default {
         enable: '啟用',
         disable: '停用',
         resetPassword: '重設密碼',
-        confirmDisable: '確定停用帳號 {name} 嗎？將立即撤銷其登入狀態。',
+        confirmDisable: "確定停用帳號 {name} 嗎？",
         confirmEnable: '確定啟用帳號 {name} 嗎？',
         enabledMsg: '已啟用 {name}',
         disabledMsg: '已停用 {name}',
@@ -357,6 +357,10 @@ export default {
         }
       },
       keyLabels: {
+        "gallery": {
+          "policy": "圖庫屬性策略",
+        },
+
         model: {
           max_concurrency: '模型預設併發上限'
         },

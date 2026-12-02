@@ -359,6 +359,10 @@ export default {
         }
       },
       keyLabels: {
+        "gallery": {
+          "policy": "ギャラリー属性ポリシー",
+        },
+
         auth: {
           registration_mode: '登録モード',
           default_tenant_mode: 'デフォルトのワークスペース作成方式',
@@ -490,7 +494,7 @@ export default {
         enable: '有効化',
         disable: '無効化',
         resetPassword: 'パスワードリセット',
-        confirmDisable: 'アカウント {name} を無効化しますか？有効なセッションは即時に失効します。',
+        confirmDisable: "{name} のアカウントを無効化しますか？",
         confirmEnable: 'アカウント {name} を有効化しますか？',
         enabledMsg: '{name} を有効化しました',
         disabledMsg: '{name} を無効化しました',
@@ -500,7 +504,7 @@ export default {
         roleUser: '一般ユーザー',
         confirmRevoke: '{name} のシステム管理者権限を取り消しますか？',
         confirmPromote: '{name} をシステム管理者に昇格させますか？',
-        revokeBtn: '取り消す',
+        revokeBtn: "取り消し",
         promoteBtn: '昇格',
         revokedMsg: '{name} の管理者権限を取り消しました',
         promotedMsg: '{name} をシステム管理者に昇格しました',

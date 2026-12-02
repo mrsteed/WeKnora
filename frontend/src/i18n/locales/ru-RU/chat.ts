@@ -126,6 +126,9 @@ export default {
     reconnectShort: 'Ожидание подключения'
   },
   chat: {
+    "referenceDownloadDenied": "У вашей учётной записи нет прав на скачивание этого документа. Обратитесь к администратору базы знаний.",
+    "referenceSourceUnavailable": "Предпросмотр оригинала в этом формате не поддерживается. Местоположение цитаты выделено; используйте кнопку скачивания при ссылке, чтобы получить исходный файл.",
+
     memoryUsedCount: 'Использовано записей памяти: {count}',
     memoryForget: 'Удалить эту запись',
     memoryForgotten: 'Запись удалена',
@@ -362,7 +365,7 @@ export default {
     attachmentStillProcessing: 'Вложение {name} ещё обрабатывается'
   },
   createChat: {
-    title: 'Привет, я WeKnora — ваши знания всегда под рукой',
+    title: "Привет, я IntraMind — ваши знания всегда под рукой",
     newSessionTitle: 'Новая сессия',
     openProject: 'Выбрать проект',
     clearProject: 'Снять привязку',

@@ -359,6 +359,10 @@ export default {
         }
       },
       keyLabels: {
+        "gallery": {
+          "policy": "Gallery attribute policy",
+        },
+
         auth: {
           registration_mode: 'Registration mode',
           default_tenant_mode: 'Default workspace provisioning',
@@ -490,7 +494,7 @@ export default {
         enable: 'Enable',
         disable: 'Disable',
         resetPassword: 'Reset password',
-        confirmDisable: 'Disable account {name}? Their active sessions will be revoked immediately.',
+        confirmDisable: "Disable account {name}?",
         confirmEnable: 'Enable account {name}?',
         enabledMsg: 'Enabled {name}',
         disabledMsg: 'Disabled {name}',
@@ -503,7 +507,7 @@ export default {
         revokeBtn: 'Revoke',
         promoteBtn: 'Promote',
         revokedMsg: 'Revoked admin privileges from {name}',
-        promotedMsg: 'Promoted {name} to system administrator',
+        promotedMsg: "Promoted {name} to system admin",
         roleFailed: 'Failed to change role'
       },
       passwordReset: {

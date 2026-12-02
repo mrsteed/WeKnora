@@ -126,6 +126,9 @@ export default {
     reconnectShort: '等待瀏覽器重連'
   },
   chat: {
+    "referenceDownloadDenied": "當前帳號沒有該文件的下載權限，請聯絡知識庫管理員",
+    "referenceSourceUnavailable": "該格式的原文暫不支援線上預覽，已為您定位到引用位置，可透過引用項的下載按鈕取得原文檔案",
+
     memoryUsedCount: '本次使用了 {count} 條記憶',
     memoryForget: '刪除這條記憶',
     memoryForgotten: '已刪除這條記憶',
@@ -362,7 +365,7 @@ export default {
     attachmentStillProcessing: '附件 {name} 仍在解析，請稍候'
   },
   createChat: {
-    title: 'Hi，我是 WeKnora，讓你的知識觸手可及',
+    title: "Hi，我是 IntraMind，讓你的知識觸手可及",
     newSessionTitle: '新會話',
     openProject: '選擇專案',
     clearProject: '取消綁定',

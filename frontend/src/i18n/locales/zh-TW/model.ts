@@ -337,20 +337,20 @@ export default {
       levels: {
         off: '關閉',
         auto: '自動',
-        minimal: '極低',
+        minimal: "極簡",
         low: '低',
         medium: '中',
         high: '高',
-        xhigh: '極高',
-        max: '最大'
+        xhigh: "很高",
+        max: "最高"
       },
       levelDescriptions: {
-        off: '關閉思考，不寫入任何思考參數',
-        auto: '廠商預設強度，由模型自行決定思考深度',
-        minimal: '最少思考，回應最快',
-        low: '輕度思考',
-        medium: '中等思考強度',
-        high: '深度思考，回應更慢',
+        off: "不使用推理，直接回答",
+        auto: "由模型據需要自動決定推理深度",
+        minimal: "最短的推理，最快完成",
+        low: "輕度推理，適合簡單問題",
+        medium: "推理深度與速度的平衡點",
+        high: "深入推理，適合複雜問題",
         xhigh: '超高強度思考（僅部分模型支援）',
         max: '最大思考預算（僅部分模型支援）'
       }

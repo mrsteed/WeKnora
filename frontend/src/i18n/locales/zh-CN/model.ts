@@ -337,22 +337,22 @@ export default {
       levels: {
         off: '关闭',
         auto: '自动',
-        minimal: '极低',
+        minimal: "极简",
         low: '低',
         medium: '中',
         high: '高',
-        xhigh: '极高',
-        max: '最大'
+        xhigh: "很高",
+        max: "最高"
       },
       levelDescriptions: {
-        off: '关闭思考，不写入任何思考参数',
-        auto: '厂商默认强度，由模型自行决定思考深度',
-        minimal: '最少思考，响应最快',
-        low: '轻度思考',
-        medium: '中等思考强度',
-        high: '深度思考，响应更慢',
-        xhigh: '超高强度思考（仅部分模型支持）',
-        max: '最大思考预算（仅部分模型支持）'
+        off: "不使用推理，直接回答",
+        auto: "由模型根据需要自动决定推理深度",
+        minimal: "最短的推理，最快完成",
+        low: "轻度推理，适合简单问题",
+        medium: "推理深度与速度的平衡点",
+        high: "深入推理，适合复杂问题",
+        xhigh: "更深入的推理，token 消耗更高",
+        max: "最高推理投入，质量最高但最慢"
       }
     },
     modelName: '模型名称',

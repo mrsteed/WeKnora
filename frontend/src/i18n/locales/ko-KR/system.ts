@@ -210,7 +210,7 @@ export default {
         enable: '활성화',
         disable: '비활성화',
         resetPassword: '비밀번호 재설정',
-        confirmDisable: '{name} 계정을 비활성화할까요? 활성 세션이 즉시 취소됩니다.',
+        confirmDisable: "계정 {name}을(를) 비활성화하시겠습니까?",
         confirmEnable: '{name} 계정을 활성화할까요?',
         enabledMsg: '{name} 활성화됨',
         disabledMsg: '{name} 비활성화됨',
@@ -357,6 +357,10 @@ export default {
         }
       },
       keyLabels: {
+        "gallery": {
+          "policy": "갤러리 속성 정책",
+        },
+
         model: {
           max_concurrency: '모델 기본 동시 처리 상한'
         },

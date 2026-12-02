@@ -12,6 +12,8 @@ import { BUILTIN_QUICK_ANSWER_ID } from '@/api/agent'
 import { useChatResourcesStore } from '@/stores/chatResources'
 import { useEditorResourcesStore } from '@/stores/editorResources'
 import { useOrganizationStore } from '@/stores/organization'
+import { useOrgTreeStore } from '@/stores/orgTree'
+import { useWorkspaceSetupStore } from '@/stores/workspaceSetup'
 import { createSequencedRefresh } from '@/stores/sequencedRefresh'
 import { invalidateAuthRefresh } from '@/utils/authRefresh'
 import { clearProtectedFileCache } from '@/utils/security'
@@ -21,6 +23,8 @@ function clearSessionResourceCaches() {
   useChatResourcesStore().invalidate()
   useEditorResourcesStore().invalidate()
   useOrganizationStore().clearState()
+  useOrgTreeStore().clearState()
+  useWorkspaceSetupStore().clear()
   clearProtectedFileCache()
 }
 
@@ -126,6 +130,13 @@ export const useAuthStore = defineStore('auth', () => {
   const isSystemAdmin = computed(() => {
     return user.value?.is_system_admin === true
   })
+  const isSuperAdmin = computed(() => isSystemAdmin.value || user.value?.is_super_admin === true)
+  const isOrgEditor = computed(() => hasRole('admin') ||
+    useOrganizationStore().myOrgTreeOrgs.some(org =>
+      org.my_is_admin || org.my_role_in_org === 'editor' || org.my_role_in_org === 'contributor',
+    ),
+  )
+
 
   // currentTenantRole returns the user's role in the active tenant
   // (defaulting to '' when memberships have not been loaded). Used by
@@ -604,6 +615,8 @@ export const useAuthStore = defineStore('auth', () => {
     currentUserId,
     canAccessAllTenants,
     isSystemAdmin,
+    isSuperAdmin,
+    isOrgEditor,
     currentTenantRole,
     hasRole,
     effectiveTenantId,

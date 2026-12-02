@@ -338,7 +338,7 @@ export default {
     }
   },
   createChat: {
-    title: 'Hi, I am WeKnora — your knowledge, within reach',
+    title: "Hi, I am IntraMind — your knowledge, within reach",
     newSessionTitle: 'New Session',
     openProject: 'Select project',
     clearProject: 'Clear',
@@ -349,6 +349,9 @@ export default {
     }
   },
   chat: {
+    "referenceDownloadDenied": "Your account does not have permission to download this document. Please contact the knowledge base admin.",
+    "referenceSourceUnavailable": "This file format can't be previewed online. The cited location has been highlighted; use the download button on the reference to get the original file.",
+
     memoryUsedCount: 'Used {count} memories',
     memoryForget: 'Delete this memory',
     memoryForgotten: 'Memory deleted',

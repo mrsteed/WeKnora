@@ -1,3 +1,4 @@
+import intraMind from './ja-JP/intraMind.ts'
 import common from './ja-JP/common.ts'
 import auth from './ja-JP/auth.ts'
 import chat from './ja-JP/chat.ts'
@@ -9,6 +10,7 @@ import settings from './ja-JP/settings.ts'
 import system from './ja-JP/system.ts'
 
 export default {
+  ...intraMind,
   ...common,
   ...auth,
   ...chat,

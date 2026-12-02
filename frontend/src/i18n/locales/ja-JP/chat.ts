@@ -338,7 +338,7 @@ export default {
     }
   },
   createChat: {
-    title: 'こんにちは、WeKnoraです。あなたのナレッジを、すぐそばに',
+    title: "こんにちは、IntraMindです。あなたのナレッジを、すぐそばに",
     newSessionTitle: '新しいセッション',
     openProject: 'プロジェクトを選択',
     clearProject: '解除',
@@ -349,6 +349,9 @@ export default {
     }
   },
   chat: {
+    "referenceDownloadDenied": "現在のアカウントにはこのドキュメントのダウンロード権限がありません。知識ベースの管理者にお問い合わせください。",
+    "referenceSourceUnavailable": "この形式の原文はオンラインでのプレビューに対応していません。引用箇所に移動しました。引用項目のダウンロードボタンで元ファイルを入手できます。",
+
     memoryUsedCount: '{count}件のメモリを使用',
     memoryForget: 'このメモリを削除',
     memoryForgotten: 'メモリを削除しました',

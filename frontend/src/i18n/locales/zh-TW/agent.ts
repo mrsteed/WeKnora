@@ -1820,6 +1820,13 @@ export default {
       capabilityUnconfigured: '未設定'
     },
     editor: {
+      "visibilityLabel": "可見性",
+      "visibilityPrivate": "僅自己可見",
+      "visibilityOrg": "組織可見",
+      "visibilityGlobal": "全域可見",
+      "visibilityTip": "組織可見：目前帳號所屬的組織及其子組織可見。全域可見：目前工作空間內所有組織可見。",
+      "orgRequired": "目前帳號未加入任何組織，無法使用組織可見。",
+
       assistantChanged: '助手已修改此智慧代理，請重新開啟以查看最新設定。',
       assistantDeleted: '助手已刪除此智慧代理。',
       reasoningEffortUnsupported: '當前所選模型不支援思考，除「關閉」外的選項將被忽略。',

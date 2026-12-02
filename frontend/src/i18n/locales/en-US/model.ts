@@ -174,18 +174,18 @@ export default {
         low: 'Low',
         medium: 'Medium',
         high: 'High',
-        xhigh: 'Extra high',
+        xhigh: "Extra High",
         max: 'Max'
       },
       levelDescriptions: {
-        off: 'Thinking disabled; no thinking parameters are sent',
-        auto: 'Vendor default intensity; the model decides how much to think',
-        minimal: 'Least thinking, fastest responses',
-        low: 'Light thinking',
-        medium: 'Moderate thinking',
-        high: 'Deep thinking, slower responses',
-        xhigh: 'Very high thinking budget (select models only)',
-        max: 'Maximum thinking budget (select models only)'
+        off: "No reasoning — answer directly",
+        auto: "Let the model decide the reasoning depth",
+        minimal: "Briefest reasoning, fastest answer",
+        low: "Light reasoning for simple questions",
+        medium: "Balanced reasoning depth and speed",
+        high: "Deep reasoning for complex problems",
+        xhigh: "Deeper reasoning with higher token cost",
+        max: "Maximum reasoning effort — best quality, slowest"
       }
     },
     modelName: 'Model Name',

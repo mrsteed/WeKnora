@@ -45,6 +45,8 @@ export default {
     nameDescending: 'Z–A'
   },
   menu: {
+    "orgMemberManage": "組織管理",
+
     sessionInProgress: '会話中',
     sessionUnread: '新しい回答',
     knowledgeBase: 'ナレッジベース',
@@ -93,12 +95,12 @@ export default {
         desc: 'WeKnora のバージョン、機能、設定について質問できます。現在のページをもとに、あなたの権限でエージェントの作成、定期タスクの設定、ナレッジの整理も行えます。'
       },
       welcome: {
-        title: 'WeKnoraへようこそ',
+        title: "IntraMindへようこそ",
         desc: '数ステップでナレッジベース、チャット、エージェントの使い方をご紹介します。「次へ」をクリックして開始してください。'
       },
       knowledge: {
         title: 'ナレッジベースを作成',
-        desc: 'すべてはここから始まります。ドキュメント、Webページ、FAQをアップロードすると、WeKnoraが自動で解析してインデックスを作成します。ここをクリックしてナレッジベースを開いてください。'
+        desc: "すべてはここから始まります。ドキュメント、Webページ、FAQをアップロードすると、IntraMindが自動で解析してインデックスを作成します。ここをクリックしてナレッジベースを開いてください。"
       },
       chat: {
         title: 'AIチャットを開始',
@@ -424,6 +426,80 @@ export default {
     upload: 'ファイルをアップロード'
   },
   error: {
+    "generic": "操作に失敗しました。時間をおいてもう一度お試しください。",
+    "messages": {
+      "user": {
+        "invalid_credentials": "ユーザー名またはパスワードが正しくありません",
+        "account_disabled": "このアカウントは無効化されています",
+        "already_exists": "ユーザーは既に存在します",
+        "username_exists": "ユーザー名は既に存在します",
+        "email_exists": "メールアドレスは既に存在します",
+        "phone_exists": "電話番号は既に存在します",
+      },
+      "bootstrap": {
+        "idempotency_key_reused": "このセットアップは既に完了しています。ページを更新して新しいセットアップを始めてください。",
+        "user_create_failed": "セットアップに失敗しました。時間をおいて再試行してください。",
+      },
+      "invite": {
+        "email_already_has_account": "このメールアドレスには既にアカウントがあります。サインインしてワークスペースに参加してください。",
+        "link_no_longer_valid_login": "この招待リンクは無効になっています。先ほど作成したアカウントでサインインしてください。",
+      },
+      "tenant": {
+        "required": "先にワークスペースを選択または作成してください。",
+      },
+      "auth": {
+        "api_key_service_unavailable": "APIキーサービスが利用できません",
+        "invalid_or_expired_token": "セッションの有効期限が切れました。もう一度サインインしてください。",
+        "missing_authentication": "先にサインインしてください。",
+        "invalid_workspace": "現在のワークスペースが無効または利用できません",
+        "not_member_of_target_workspace": "対象ワークスペースのメンバーではありません",
+        "invalid_tenant_header": "ワークスペースヘッダーが無効です",
+        "target_workspace_forbidden": "対象ワークスペースにアクセスする権限がありません",
+        "invalid_api_key": "APIキーが無効です",
+        "invalid_api_key_scope": "APIキーのスコープが無効です",
+        "workspace_switch_forbidden": "このAPIキーではワークスペースを切り替えることができません",
+      },
+      "embed": {
+        "channel_id_required": "埋め込みチャネルIDがありません",
+        "token_required": "埋め込み公開トークンがありません",
+        "invalid_channel_or_token": "埋め込みチャネルまたはトークンが無効です",
+        "channel_disabled": "この埋め込みチャネルは無効化されています",
+        "origin_not_allowed": "現在のオリジンは許可リストにありません",
+        "rate_limited": "リクエストが過剰です。時間をおいて再試行してください。",
+        "workspace_unavailable": "現在のワークスペースは現在利用できません",
+      },
+      "system": {
+        "docreader": {
+          "addr_required": "DocReader アドレスを指定してください。",
+          "addr_empty": "DocReader アドレスは空にできません。",
+          "addr_invalid": "DocReader アドレスが無効です。",
+          "unavailable": "ドキュメント変換サービスは現在利用できません。",
+          "reconnect_failed": "DocReader への接続に失敗しました。",
+        },
+        "parser": {
+          "invalid_request_body": "リクエスト本文の形式が不正です。",
+        },
+        "storage": {
+          "invalid_request_body": "リクエスト本文の形式が不正です。",
+          "provider_disabled": "このストレージプロバイダーは無効化されています。",
+        },
+      },
+      "sandbox": {
+        "sandboxes_still_live": "この設定には実行中または一時停止中のサンドボックスが残っています。関連セッションを終了または削除するか、新しい設定を作成してください。",
+        "sandbox_inventory_unverifiable": "このバックエンドに接続してサンドボックスが残っているか確認できません",
+        "sandbox_config_cordoned": "この設定は他のユーザーによって変更されています。時間をおいて再試行してください。",
+      },
+    },
+    "orgTree": {
+      "requestFailed": "組織ツリー操作に失敗しました。時間をおいて再試行してください。",
+    },
+    "organization": {
+      "requestFailed": "共有スペース操作に失敗しました。時間をおいて再試行してください。",
+    },
+    "weknoraCloud": {
+      "saveCredentialsFailed": "WeKnoraCloud認証情報の保存に失敗しました",
+    },
+
     networkError: 'ネットワークエラーです。接続を確認してください',
     requestTimeout: 'リクエストがタイムアウトしました。大きなファイルや低速な回線では再試行してください',
     invalidCredentials: 'ユーザ名またはパスワードが正しくありません',
@@ -437,6 +513,8 @@ export default {
     tokenNotFound: 'ログイントークンが見つかりません。再度ログインしてください',
     streamFailed: 'ストリーム接続に失敗しました',
     auth: {
+      "autoSetupFailed": "自動セットアップは現在利用できません。時間をおいて再試行してください。",
+
       loginFailed: 'ログインに失敗しました',
       registerFailed: '登録に失敗しました',
       getUserFailed: 'ユーザ情報の取得に失敗しました',
@@ -532,6 +610,14 @@ export default {
     }
   },
   platform: {
+    "tagAnswer": "回答できる · 出典付き",
+    "tagReason": "推論できる · 多段階分解",
+    "tagGrow": "自己成長 · オート Wiki",
+    "tagPrivate": "フルスタックプライベート化",
+    "loginFeatAnswer": "マルチモーダル解析：PDF / スキャン / 表 / 音声・動画",
+    "loginFeatReason": "ハイブリッド検索：ベクトル + BM25 + 知識グラフ",
+    "loginFeatGrow": "オート Wiki：知識が自ら成長",
+
     subtitle: 'LLM駆動のエンタープライズ向けナレッジフレームワーク',
     description: 'RAG検索、エージェント推論、Wikiナレッジベースにより、ドキュメントを本当に理解し活用できます',
     rag: 'RAG拡張生成',
@@ -574,6 +660,8 @@ export default {
     withWebSearch: 'Web検索'
   },
   preview: {
+    "download": "ファイルをダウンロード",
+
     tab: 'プレビュー',
     loading: 'ドキュメントのプレビューを読み込み中...',
     loadFailed: 'ドキュメントのプレビューの読み込みに失敗しました',
