@@ -1,6 +1,7 @@
 <template>
   <SettingDrawer
     :visible="dialogVisible"
+    :z-index="2300"
     :title="mode === 'add' ? t('mcpServiceDialog.addTitle') : t('mcpServiceDialog.editTitle')"
     class="mcp-drawer"
     icon="tools"
@@ -383,6 +384,7 @@ import { ref, watch, computed, onBeforeUnmount } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import type { FormInstanceFunctions, FormRule } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
+import { getApiBaseUrl } from '@/utils/api-base'
 import {
   createMCPService,
   updateMCPService,
@@ -686,11 +688,12 @@ async function startAuthorize(serviceId: string) {
   const generation = oauthGeneration
   oauthAuthorizing.value = true
   try {
-    const redirectUri = window.location.origin + MCP_OAUTH_CALLBACK_PATH
-    // After the backend completes the exchange it bounces the popup here. The
-    // app root is harmless; the popup is closed by the opener below once the
-    // authorization status flips, so this page is only shown briefly.
-    const frontendRedirect = '/'
+    // Subpath deployments: the provider-registered callback URL and popup
+    // bounce target must carry the SPA base prefix.
+    const redirectUri = window.location.origin + getApiBaseUrl() + MCP_OAUTH_CALLBACK_PATH
+    // Post-exchange bounce target.
+    // The opener closes this popup once the authorization status flips.
+    const frontendRedirect = `${getApiBaseUrl()}/`
     const authorization = await getMCPOAuthAuthorizeURL(serviceId, {
       redirect_uri: redirectUri,
       frontend_redirect: frontendRedirect,

@@ -139,13 +139,13 @@ var toolHandlePolicies = map[string]toolHandlePolicy{
 		sourceOutput: true,
 	},
 	"wiki_write_page": {
-		sourceIDKeys: map[string]struct{}{"source_refs": {}},
+		sourceIDKeys: map[string]struct{}{"knowledge_base_id": {}, "source_refs": {}},
 	},
 	"wiki_replace_text": {
-		sourceIDKeys: map[string]struct{}{"source_refs": {}},
+		sourceIDKeys: map[string]struct{}{"knowledge_base_id": {}, "source_refs": {}},
 	},
 	"wiki_flag_issue": {
-		sourceIDKeys: map[string]struct{}{"suspected_knowledge_ids": {}},
+		sourceIDKeys: map[string]struct{}{"knowledge_base_id": {}, "suspected_knowledge_ids": {}},
 	},
 	"wiki_search": {
 		sourceIDKeys: map[string]struct{}{"knowledge_base_id": {}, "knowledge_base_ids": {}},
@@ -196,12 +196,14 @@ var toolHandlePolicies = map[string]toolHandlePolicy{
 		sourceOutput: true,
 	},
 	// Mutation tools echo the slug they acted on and surface validation errors
-	// that can quote a durable KB or document ID. They own no source arguments,
-	// but their output must still be compacted before the model sees it.
+	// that can quote a durable KB or document ID. Decode the optional KB selector
+	// and compact their output before the model sees it.
 	"wiki_rename_page": {
+		sourceIDKeys: map[string]struct{}{"knowledge_base_id": {}},
 		sourceOutput: true,
 	},
 	"wiki_delete_page": {
+		sourceIDKeys: map[string]struct{}{"knowledge_base_id": {}},
 		sourceOutput: true,
 	},
 	// Agent-private bookkeeping tools echo model-authored text. They need
@@ -222,7 +224,10 @@ var toolHandlePolicies = map[string]toolHandlePolicy{
 	"execute_skill_script": {},
 	// Sandbox shell/file tools return whatever a skill script produced, so they
 	// carry the same unknown-shape caveat as skill output above.
-	"shell_exec":         {},
+	"shell_exec": {},
+	// shell_exec_async results carry opaque work handles (sj_...) that the
+	// work_wait / work_cancel tools consume; they are not source identities.
+	"shell_exec_async":   {},
 	"list_sandbox_files": {},
 	"read_sandbox_file":  {},
 	"write_sandbox_file": {},
@@ -231,6 +236,10 @@ var toolHandlePolicies = map[string]toolHandlePolicy{
 	// caveat: they echo paths and byte counts, never knowledge identifiers.
 	"write_skill_file": {},
 	"edit_skill_file":  {},
+	// Background-work tools echo work IDs, states and command output; they
+	// never carry knowledge identifiers.
+	"work_wait":   {},
+	"work_cancel": {},
 }
 
 // HasToolPolicy reports whether a tool has an explicit model-handle policy.

@@ -17,8 +17,9 @@ import {
   stopEmbedSession,
 } from '@/api/embed'
 import { embedToast } from '@/utils/embedToast'
-import { buildQueryWithHostContext } from '@/utils/embedContext'
+import { buildQueryWithHostContext, stripHostContextFromQuery } from '@/utils/embedContext'
 import { fileToDataURI } from '@/utils/embedFile'
+import { historyHasMoreAfterAttempt } from '@/utils/historyPagination'
 import { useI18n } from 'vue-i18n'
 import { useChatStreamHandler, isPromptCard } from '@/composables/useChatStreamHandler'
 import { resumeSuspendedRunKey } from '@/utils/suspendedRun'
@@ -29,7 +30,7 @@ export function useEmbedChatSession(options: {
   sessionSig: Ref<string>
   visitorId: Ref<string>
   channelId: string
-  token: string
+  token: Ref<string>
   agentId: string
   kbIds: string[]
   allowWebSearch?: boolean
@@ -78,7 +79,7 @@ export function useEmbedChatSession(options: {
     if (index <= 0) return ''
     const previous = messagesList[index - 1]
     if (previous && previous.role === 'user') {
-      return String(previous.content || '')
+      return stripHostContextFromQuery(String(previous.content || ''))
     }
     return ''
   }
@@ -112,7 +113,7 @@ export function useEmbedChatSession(options: {
     postEmbedMessageReceived(options.channelId, options.sessionId.value, content)
     relayEmbedWebhookEvent(
       options.channelId,
-      options.token,
+      options.token.value,
       options.sessionId.value,
       options.sessionSig.value,
       { type: 'message_received', content },
@@ -194,7 +195,7 @@ export function useEmbedChatSession(options: {
 
     getEmbedMessageList(
       options.channelId,
-      options.token,
+      options.token.value,
       data.session_id,
       data.limit,
       data.created_at || undefined,
@@ -207,21 +208,35 @@ export function useEmbedChatSession(options: {
           // load of a brand-new session: leaving hasMoreHistory true here would
           // let a later scroll-to-top re-fetch with an empty cursor (= "latest"),
           // pulling back the just-sent messages and duplicating them.
-          hasMoreHistory.value = false
+          hasMoreHistory.value = historyHasMoreAfterAttempt(hasMoreHistory.value, {
+            status: 'loaded',
+            itemCount: 0,
+            pageSize: limit.value,
+            cursorAdvanced: false,
+          })
           return
         }
         const nextCursor = String(batch[0].created_at)
-        if (isScrollType && created_at.value && nextCursor === created_at.value) {
-          hasMoreHistory.value = false
+        const cursorAdvanced = !(isScrollType && created_at.value && nextCursor === created_at.value)
+        hasMoreHistory.value = historyHasMoreAfterAttempt(hasMoreHistory.value, {
+          status: 'loaded',
+          itemCount: batch.length,
+          pageSize: limit.value,
+          cursorAdvanced,
+        })
+        if (!cursorAdvanced) {
           return
         }
-        if (batch.length < limit.value) hasMoreHistory.value = false
         created_at.value = nextCursor
         await handleMsgList(batch, isScrollType, scrollHeight)
       })
       .catch((err) => {
         console.error('Failed to load messages:', err)
-        if (isScrollType) hasMoreHistory.value = false
+        if (isScrollType) {
+          hasMoreHistory.value = historyHasMoreAfterAttempt(hasMoreHistory.value, {
+            status: 'failed',
+          })
+        }
       })
       .finally(() => {
         historyLoading.value = false
@@ -236,7 +251,7 @@ export function useEmbedChatSession(options: {
     if (messageId) {
       stopEmbedSession(
         options.channelId,
-        options.token,
+        options.token.value,
         options.sessionId.value,
         messageId,
         options.sessionSig.value,
@@ -248,7 +263,12 @@ export function useEmbedChatSession(options: {
 
   const sendMsg = async (
     value: string,
-    opts: { webSearchEnabled?: boolean; imageFiles?: File[]; attachmentFiles?: File[] } = {},
+    opts: {
+      webSearchEnabled?: boolean
+      imageFiles?: File[]
+      attachmentFiles?: File[]
+      onPrepared?: () => void
+    } = {},
   ) => {
     stopStream()
     prepareForNewOutgoingMessage()
@@ -291,10 +311,11 @@ export function useEmbedChatSession(options: {
       channel: 'embed',
       created_at: new Date().toISOString(),
     })
+    opts.onPrepared?.()
     postEmbedMessageSent(options.channelId, options.sessionId.value, value)
     relayEmbedWebhookEvent(
       options.channelId,
-      options.token,
+      options.token.value,
       options.sessionId.value,
       options.sessionSig.value,
       { type: 'message_sent', query: value },
@@ -325,7 +346,7 @@ export function useEmbedChatSession(options: {
       suggestion_attribution: suggestionAttribution || undefined,
       method: 'POST',
       url: endpoint,
-      embed_token: options.token,
+      embed_token: options.token.value,
       embed_session_sig: options.sessionSig.value,
       embed_visitor_id: options.visitorId.value,
     })
@@ -353,7 +374,7 @@ export function useEmbedChatSession(options: {
       if (options.sessionId.value !== sid) return
       try {
         const res = await getEmbedMessageList(
-          options.channelId, options.token, sid, limit.value, undefined, options.sessionSig.value,
+          options.channelId, options.token.value, sid, limit.value, undefined, options.sessionSig.value,
         )
         const latest = (res?.data as Record<string, unknown>[] | undefined)?.find((m) => m.id === messageId)
         if (!latest || latest.is_completed || latest.run_state === 'awaiting_input' || Date.now() > deadline) {

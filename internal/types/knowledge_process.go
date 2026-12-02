@@ -4,8 +4,8 @@ package types
 type KnowledgeProcessOverrides struct {
 	// SummaryEnabled defaults to true when omitted for backward compatibility.
 	SummaryEnabled           *bool                     `json:"summary_enabled,omitempty"`
-	ParserEngineRules        []ParserEngineRule        `json:"parser_engine_rules,omitempty"`
-	ChunkingConfig           *ChunkingConfig           `json:"chunking_config,omitempty"`
+	ParserEngineRules        []ParserEngineRule        `json:"parser_engine_rules,omitzero"`
+	ChunkingConfig           *ChunkingConfigOverride   `json:"chunking_config,omitempty"`
 	EnableMultimodel         *bool                     `json:"enable_multimodel,omitempty"`
 	VLMConfig                *VLMConfig                `json:"vlm_config,omitempty"`
 	ASRConfig                *ASRConfig                `json:"asr_config,omitempty"`
@@ -37,6 +37,13 @@ type KnowledgeProcessOverrides struct {
 	ParserEngineOverrides map[string]string `json:"parser_engine_overrides,omitempty"`
 }
 
+// ChunkingConfigOverride records whether a document supplied a token budget.
+type ChunkingConfigOverride struct {
+	ChunkingConfig
+	// TokenLimit inherits the knowledge base budget when nil and disables it when zero.
+	TokenLimit *int `json:"token_limit,omitempty" minimum:"0" maximum:"100000" extensions:"x-agent"`
+}
+
 // EffectiveProcessConfig is the merged view used by the parse pipeline.
 type EffectiveProcessConfig struct {
 	SummaryEnabled           bool
@@ -50,6 +57,11 @@ type EffectiveProcessConfig struct {
 	ImageVectorEnabled       bool
 	ImageActions             ImageActionsConfig
 	ImagePipelineID          ImagePipelineID
-	ImagePipelineParams      map[string]any
-	ExtractConfig            ExtractConfig
+	// ImagePipelineParams carries every setting that pipeline declares, each
+	// under that pipeline's slot — including the ones this layer needs to read
+	// (the page-straightening mode, the OCR fallback clause). There is no second
+	// copy of them above: a run reads this map for them, and the trace echoes
+	// the same map, so what ran and what was recorded cannot disagree.
+	ImagePipelineParams map[string]any
+	ExtractConfig       ExtractConfig
 }

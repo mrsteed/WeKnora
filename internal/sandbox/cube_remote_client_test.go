@@ -532,6 +532,30 @@ func TestCubeRemoteClientExecArgvAndShell(t *testing.T) {
 	require.True(t, IsRemoteInvalidRequest(err))
 }
 
+func TestCubeRemoteClientExecForwardsBufferedOutput(t *testing.T) {
+	mock := newCubeMockServer(t)
+	mock.SetExecutor(func(string, string, []string) (string, string, int) {
+		return "out-line\n", "err-line\n", 0
+	})
+	client := newTestCubeRemoteClient(t, mock)
+	ctx := context.Background()
+	handle, err := client.Create(ctx, RemoteCreateRequest{TemplateID: "template-a"})
+	require.NoError(t, err)
+
+	var got []string
+	result, err := client.Exec(ctx, handle, RemoteExecRequest{
+		Command: "printf '%s' ok",
+		Shell:   true,
+		OnOutput: func(stream string, chunk []byte) {
+			got = append(got, stream+":"+string(chunk))
+		},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "out-line\n", result.Stdout)
+	require.Equal(t, "err-line\n", result.Stderr)
+	require.Equal(t, []string{"stdout:out-line\n", "stderr:err-line\n"}, got)
+}
+
 func TestCubeRemoteClientExecTimeoutIsKilled(t *testing.T) {
 	mock := newCubeMockServer(t)
 	// A slow executor lets the outer request timeout fire before the mock
@@ -690,8 +714,9 @@ func TestCubeDesktopTemplateSpecDoesNotNatWebsockify(t *testing.T) {
 	require.Equal(t, []uint16{CubeEnvdPort}, spec["exposedPorts"])
 	require.Equal(t, uint16(CubeEnvdPort), spec["probePort"])
 	require.Equal(t, CubeEnvdHealthPath, spec["probePath"])
-	// 1G (the standard value) is too small once XFCE is installed.
-	require.Equal(t, "8G", spec["writableLayerSize"])
+	// Cube has no volumes: every session's workspace and browser profile on
+	// the machine lives on the writable layer.
+	require.Equal(t, "64G", spec["writableLayerSize"])
 	require.Equal(t, true, spec["allowInternetAccess"])
 	require.Equal(t, []string{"/usr/bin/envd"}, spec["command"])
 	require.Equal(t, []string{"-port", "49983", "-isnotfc"}, spec["args"])
