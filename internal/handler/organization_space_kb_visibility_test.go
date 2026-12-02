@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS knowledge_bases (
     deleted_at DATETIME
 );
 CREATE TABLE IF NOT EXISTS organizations (
+    tenant_id INTEGER,
     id VARCHAR(36) PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     description TEXT,
