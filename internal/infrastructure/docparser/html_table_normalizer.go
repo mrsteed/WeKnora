@@ -1,17 +1,22 @@
 package docparser
 
 import (
+	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/JohannesKaufmann/html-to-markdown/v2/converter"
 	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/base"
 	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/commonmark"
 	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/table"
-	"golang.org/x/net/html"
+	xhtml "golang.org/x/net/html"
 )
 
 var (
+	// Rich merged cells retain their HTML to preserve markup and links.
+	complexSpanTablePattern = regexp.MustCompile(`(?i)\browspan\s*=\s*["']?(?:[2-9]|\d{2,})|\bcolspan\s*=\s*["']?(?:[3-9]|\d{2,})`)
+	simpleSpanTablePattern  = regexp.MustCompile(`(?is)^(?:[^<]|</?(?:table|tbody|thead|tfoot|tr|td|th)\b[^>]*>)*$`)
 	// htmlTableBlockPattern matches a single (non-nested) <table>...</table>
 	// block, the form OCR/layout engines such as PaddleOCR-VL emit tables in.
 	htmlTableBlockPattern = regexp.MustCompile(`(?is)<table\b[^>]*>.*?</table>`)
@@ -100,6 +105,11 @@ func normalizeOneHTMLTable(conv *converter.Converter, block string) string {
 		return splitHTMLTableRows(stripHTMLLayoutAttrs(block))
 	}
 	if htmlSpanAttrPattern.MatchString(block) {
+		if len(htmlTableRowPattern.FindAllStringIndex(block, 2)) == 2 && simpleSpanTablePattern.MatchString(block) && !complexSpanTablePattern.MatchString(block) {
+			if converted, err := expandHTMLTableBlockToMarkdown(block); err == nil {
+				return converted
+			}
+		}
 		return fallback()
 	}
 	converted, err := conv.ConvertString(block)
@@ -127,16 +137,16 @@ func indexInsideSpans(pos int, spans [][]int) bool {
 func stripHTMLLayoutAttrs(fragment string) string {
 	// Tokenize so text, comments and values of semantic attributes cannot be
 	// mistaken for layout attributes. Keep text and comments verbatim.
-	tokenizer := html.NewTokenizer(strings.NewReader(fragment))
+	tokenizer := xhtml.NewTokenizer(strings.NewReader(fragment))
 	var out strings.Builder
 	for {
 		kind := tokenizer.Next()
 		raw := string(tokenizer.Raw())
-		if kind == html.ErrorToken {
+		if kind == xhtml.ErrorToken {
 			out.WriteString(raw)
 			return out.String()
 		}
-		if kind != html.StartTagToken && kind != html.SelfClosingTagToken {
+		if kind != xhtml.StartTagToken && kind != xhtml.SelfClosingTagToken {
 			out.WriteString(raw)
 			continue
 		}
@@ -183,3 +193,249 @@ func splitHTMLTableRows(block string) string {
 	b.WriteString(block[last:])
 	return strings.TrimSpace(b.String())
 }
+
+func expandHTMLTableBlockToMarkdown(block string) (string, error) {
+	node, err := xhtml.Parse(strings.NewReader(block))
+	if err != nil {
+		return "", fmt.Errorf("parse html table block: %w", err)
+	}
+
+	tableNode := findFirstElement(node, "table")
+	if tableNode == nil {
+		return "", fmt.Errorf("html table block does not contain a table element")
+	}
+
+	rows, err := extractTableRows(tableNode)
+	if err != nil {
+		return "", err
+	}
+	if len(rows) == 0 {
+		return "", fmt.Errorf("html table block does not contain rows")
+	}
+
+	return renderMarkdownTable(rows), nil
+}
+
+func findFirstElement(node *xhtml.Node, tag string) *xhtml.Node {
+	if node == nil {
+		return nil
+	}
+	if node.Type == xhtml.ElementNode && strings.EqualFold(node.Data, tag) {
+		return node
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if found := findFirstElement(child, tag); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func extractTableRows(tableNode *xhtml.Node) ([][]string, error) {
+	rows := make([][]string, 0)
+	pendingRowspans := map[int]int{}
+	maxCols := 0
+
+	for rowNode := nextTableRow(tableNode.FirstChild); rowNode != nil; rowNode = nextTableRow(rowNode.NextSibling) {
+		row := make([]string, 0)
+		columnIndex := 0
+		hasCell := false
+
+		consumePending := func() {
+			for remaining, ok := pendingRowspans[columnIndex]; ok && remaining > 0; remaining, ok = pendingRowspans[columnIndex] {
+				row = append(row, "")
+				remaining--
+				if remaining == 0 {
+					delete(pendingRowspans, columnIndex)
+				} else {
+					pendingRowspans[columnIndex] = remaining
+				}
+				columnIndex++
+			}
+		}
+
+		consumePending()
+
+		for cellNode := nextTableCell(rowNode.FirstChild); cellNode != nil; cellNode = nextTableCell(cellNode.NextSibling) {
+			hasCell = true
+			consumePending()
+
+			colspan := parseSpanAttr(cellNode, "colspan")
+			rowspan := parseSpanAttr(cellNode, "rowspan")
+			if colspan < 1 {
+				colspan = 1
+			}
+			if rowspan < 1 {
+				rowspan = 1
+			}
+
+			row = append(row, extractCellText(cellNode))
+			for i := 1; i < colspan; i++ {
+				row = append(row, "")
+			}
+
+			if rowspan > 1 {
+				for i := 0; i < colspan; i++ {
+					pendingRowspans[columnIndex+i] = rowspan - 1
+				}
+			}
+
+			columnIndex += colspan
+		}
+
+		consumePending()
+
+		if !hasCell && len(row) == 0 {
+			continue
+		}
+
+		if len(row) > 256 || len(rows) >= 512 {
+			return nil, fmt.Errorf("table spans exceed Markdown grid limits")
+		}
+		if len(row) > maxCols {
+			maxCols = len(row)
+		}
+		rows = append(rows, row)
+	}
+
+	if maxCols == 0 {
+		return nil, nil
+	}
+
+	for index := range rows {
+		for len(rows[index]) < maxCols {
+			rows[index] = append(rows[index], "")
+		}
+	}
+
+	return rows, nil
+}
+
+func nextTableRow(node *xhtml.Node) *xhtml.Node {
+	for current := node; current != nil; current = current.NextSibling {
+		if current.Type == xhtml.ElementNode && strings.EqualFold(current.Data, "tr") {
+			return current
+		}
+		if current.Type == xhtml.ElementNode && (strings.EqualFold(current.Data, "thead") || strings.EqualFold(current.Data, "tbody") || strings.EqualFold(current.Data, "tfoot")) {
+			if nested := nextTableRow(current.FirstChild); nested != nil {
+				return nested
+			}
+		}
+	}
+	return nil
+}
+
+func nextTableCell(node *xhtml.Node) *xhtml.Node {
+	for current := node; current != nil; current = current.NextSibling {
+		if current.Type == xhtml.ElementNode && (strings.EqualFold(current.Data, "td") || strings.EqualFold(current.Data, "th")) {
+			return current
+		}
+	}
+	return nil
+}
+
+func parseSpanAttr(node *xhtml.Node, name string) int {
+	for _, attr := range node.Attr {
+		if strings.EqualFold(attr.Key, name) {
+			value, err := strconv.Atoi(strings.TrimSpace(attr.Val))
+			if err == nil && value > 0 && value <= 16 {
+				return value
+			}
+		}
+	}
+	return 1
+}
+
+func extractCellText(node *xhtml.Node) string {
+	var builder strings.Builder
+	collectCellText(node, &builder)
+	return strings.Join(strings.Fields(builder.String()), " ")
+}
+
+func collectCellText(node *xhtml.Node, builder *strings.Builder) {
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		switch child.Type {
+		case xhtml.TextNode:
+			builder.WriteString(child.Data)
+		case xhtml.ElementNode:
+			if strings.EqualFold(child.Data, "br") {
+				builder.WriteString(" ")
+				continue
+			}
+			if strings.EqualFold(child.Data, "img") {
+				for _, attr := range child.Attr {
+					if strings.EqualFold(attr.Key, "alt") && strings.TrimSpace(attr.Val) != "" {
+						builder.WriteString(attr.Val)
+						builder.WriteString(" ")
+						break
+					}
+				}
+				continue
+			}
+			collectCellText(child, builder)
+			if strings.EqualFold(child.Data, "p") || strings.EqualFold(child.Data, "div") {
+				builder.WriteString(" ")
+			}
+		}
+	}
+}
+
+func renderMarkdownTable(rows [][]string) string {
+	if len(rows) == 0 {
+		return ""
+	}
+
+	columnCount := 0
+	for _, row := range rows {
+		if len(row) > columnCount {
+			columnCount = len(row)
+		}
+	}
+	if columnCount == 0 {
+		return ""
+	}
+
+	var builder strings.Builder
+	builder.WriteString(renderMarkdownTableRow(rows[0], columnCount))
+	builder.WriteByte('\n')
+	builder.WriteString(renderMarkdownTableSeparator(columnCount))
+	for _, row := range rows[1:] {
+		builder.WriteByte('\n')
+		builder.WriteString(renderMarkdownTableRow(row, columnCount))
+	}
+
+	return builder.String()
+}
+
+func renderMarkdownTableRow(row []string, columnCount int) string {
+	var builder strings.Builder
+	builder.WriteString("|")
+	for index := 0; index < columnCount; index++ {
+		cell := ""
+		if index < len(row) {
+			cell = escapeMarkdownTableCell(row[index])
+		}
+		builder.WriteString(" ")
+		builder.WriteString(cell)
+		builder.WriteString(" |")
+	}
+	return builder.String()
+}
+
+func renderMarkdownTableSeparator(columnCount int) string {
+	var builder strings.Builder
+	builder.WriteString("|")
+	for index := 0; index < columnCount; index++ {
+		builder.WriteString(" --- |")
+	}
+	return builder.String()
+}
+
+func escapeMarkdownTableCell(value string) string {
+	value = strings.ReplaceAll(value, "\\", "\\\\")
+	value = strings.ReplaceAll(value, "|", "\\|")
+	return strings.TrimSpace(value)
+}
+
+// splitHTMLTableRows puts each table row on its own line so the chunker can
+// still split degraded HTML tables at "\n" boundaries.
