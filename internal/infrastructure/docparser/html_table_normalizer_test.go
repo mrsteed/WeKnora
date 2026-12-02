@@ -45,7 +45,7 @@ func TestNormalizeHTMLTables_StripsAttrsOnSpanTables(t *testing.T) {
 	input := `<table><tr><td colspan="2" style="text-align:center;" class="hdr">合计</td></tr>` +
 		`<tr><td style="text-align:left;">A</td><td width="80">B</td></tr></table>`
 
-	got := NormalizeHTMLTables(input)
+	got := NormalizeOCRHTMLTables(input)
 
 	if strings.Contains(got, "<table") {
 		t.Fatalf("expected span table to be converted to Markdown, got:\n%s", got)

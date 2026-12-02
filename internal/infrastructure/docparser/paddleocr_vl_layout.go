@@ -85,7 +85,7 @@ func paddleOCRVLSourceBlocks(markdown string, pages []paddleOCRVLPageLayout, fil
 		if strings.TrimSpace(page.markdown) == "" {
 			continue
 		}
-		text := strings.Trim(NormalizeHTMLTables(page.markdown), "\n")
+		text := strings.Trim(NormalizeOCRHTMLTables(page.markdown), "\n")
 		beforePage := strings.TrimLeft(remaining, "\n")
 		afterPage, found := strings.CutPrefix(beforePage, text)
 		if !found || (afterPage != "" && afterPage[0] != '\n') {
@@ -109,7 +109,7 @@ func paddleOCRVLSourceBlocks(markdown string, pages []paddleOCRVLPageLayout, fil
 		if strings.TrimSpace(page.markdown) == "" {
 			continue
 		}
-		text := strings.Trim(NormalizeHTMLTables(page.markdown), "\n")
+		text := strings.Trim(NormalizeOCRHTMLTables(page.markdown), "\n")
 		afterPage := strings.TrimRight(remaining, "\n")
 		beforePage, found := strings.CutSuffix(afterPage, text)
 		if !found || (beforePage != "" && beforePage[len(beforePage)-1] != '\n') {

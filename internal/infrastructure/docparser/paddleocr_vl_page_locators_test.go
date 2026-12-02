@@ -48,7 +48,7 @@ func TestPaddleOCRVLReadPageLocators(t *testing.T) {
 			first: left + "\n\n" + table,
 			last:  title + "\n\n" + right,
 			want: []string{
-				"1:box:第一页正文", "1:page:" + strings.TrimSpace(NormalizeHTMLTables(table)),
+				"1:box:第一页正文", "1:page:" + strings.TrimSpace(NormalizeOCRHTMLTables(table)),
 				"3:box:Repeated title", "3:box:第三页正文",
 			},
 		},
@@ -118,7 +118,7 @@ func TestPaddleOCRVLReadPageLocators(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if want := NormalizeHTMLTables(wantMarkdown); got.MarkdownContent != want {
+					if want := NormalizeOCRHTMLTables(wantMarkdown); got.MarkdownContent != want {
 						t.Fatalf("markdown = %q, want %q", got.MarkdownContent, want)
 					}
 					runes := []rune(got.MarkdownContent)

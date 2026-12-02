@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime/multipart"
+	"strings"
 	"testing"
 
 	"github.com/Tencent/WeKnora/internal/application/access"
@@ -90,6 +92,10 @@ type replaceFileStore struct {
 	saved   int
 	deleted []string
 	events  *[]string
+}
+
+func (f *replaceFileStore) GetFile(context.Context, string) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("test source content")), nil
 }
 
 func (f *replaceFileStore) SaveFile(context.Context, *multipart.FileHeader, uint64, string) (string, error) {

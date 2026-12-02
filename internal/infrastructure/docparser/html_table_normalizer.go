@@ -55,6 +55,16 @@ var (
 // the chunker can still split on "\n". Tables inside fenced code blocks are
 // left unchanged.
 func NormalizeHTMLTables(md string) string {
+	return normalizeHTMLTables(md, false)
+}
+
+// NormalizeOCRHTMLTables may expand simple OCR spans where Markdown is needed
+// for row-level indexing. Imported rich HTML retains its merged structure.
+func NormalizeOCRHTMLTables(md string) string {
+	return normalizeHTMLTables(md, true)
+}
+
+func normalizeHTMLTables(md string, expandSpans bool) string {
 	if !strings.Contains(strings.ToLower(md), "<table") {
 		return md
 	}
@@ -89,7 +99,7 @@ func NormalizeHTMLTables(md string) string {
 		b.Reset()
 		b.WriteString(out)
 		b.WriteString("\n\n")
-		b.WriteString(normalizeOneHTMLTable(conv, block))
+		b.WriteString(normalizeOneHTMLTable(conv, block, expandSpans))
 		last = loc[1]
 		for last < len(md) && md[last] == '\n' {
 			last++
@@ -100,12 +110,12 @@ func NormalizeHTMLTables(md string) string {
 	return b.String()
 }
 
-func normalizeOneHTMLTable(conv *converter.Converter, block string) string {
+func normalizeOneHTMLTable(conv *converter.Converter, block string, expandSpans bool) string {
 	fallback := func() string {
 		return splitHTMLTableRows(stripHTMLLayoutAttrs(block))
 	}
 	if htmlSpanAttrPattern.MatchString(block) {
-		if len(htmlTableRowPattern.FindAllStringIndex(block, 2)) == 2 && simpleSpanTablePattern.MatchString(block) && !complexSpanTablePattern.MatchString(block) {
+		if expandSpans && len(htmlTableRowPattern.FindAllStringIndex(block, 2)) == 2 && simpleSpanTablePattern.MatchString(block) && !complexSpanTablePattern.MatchString(block) {
 			if converted, err := expandHTMLTableBlockToMarkdown(block); err == nil {
 				return converted
 			}

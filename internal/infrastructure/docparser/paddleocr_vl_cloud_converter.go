@@ -87,7 +87,7 @@ func (c *PaddleOCRVLCloudReader) Read(ctx context.Context, req *types.ReadReques
 		return nil, fmt.Errorf("PaddleOCR-VL Cloud fetch results: %w", err)
 	}
 
-	mdContent = NormalizeHTMLTables(mdContent)
+	mdContent = NormalizeOCRHTMLTables(mdContent)
 
 	imageRefs := c.downloadImages(mdContent, imagesURL)
 	mdContent, imageRefs = ensureOriginalImageRef(req, mdContent, imageRefs)

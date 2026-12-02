@@ -3188,20 +3188,6 @@ func (s *knowledgeService) reparseKnowledge(
 	processOverrides, _ = existing.ProcessOverrides()
 	reparseEff := ResolveProcessConfig(kb, processOverrides)
 
-	if existing.FilePath != "" && !existing.IsManual() {
-		reader, sourceErr := s.resolveFileServiceForPath(ctx, kb, existing.FilePath).GetFile(ctx, existing.FilePath)
-		if sourceErr == nil {
-			sourceErr = reader.Close()
-		}
-		if sourceErr != nil {
-			logger.Warnf(ctx, "Reparse source unavailable for knowledge %s: %v", knowledgeID, sourceErr)
-			if errors.Is(sourceErr, os.ErrNotExist) || strings.Contains(strings.ToLower(sourceErr.Error()), "resource not found") {
-				return nil, werrors.NewBadRequestError("源文件不存在或已不可访问，请重新上传文件后再重建知识")
-			}
-			return nil, werrors.NewServiceUnavailableError("源文件暂时无法访问，请稍后重试")
-		}
-	}
-
 	var manualContent string
 	if existing.IsManual() {
 		meta, metaErr := existing.ManualMetadata()
@@ -3217,6 +3203,23 @@ func (s *knowledgeService) reparseKnowledge(
 		if err := s.preflightReparseEngine(ctx, existing, reparseEff); err != nil {
 			logger.Warnf(ctx, "Reparse rejected, parser engine unavailable for knowledge %s: %v", knowledgeID, err)
 			return nil, err
+		}
+		if existing.FilePath != "" {
+			fileService := s.resolveFileServiceForPath(ctx, kb, existing.FilePath)
+			if fileService == nil {
+				return nil, werrors.NewServiceUnavailableError("源文件暂时无法访问，请稍后重试")
+			}
+			reader, sourceErr := fileService.GetFile(ctx, existing.FilePath)
+			if sourceErr == nil {
+				sourceErr = reader.Close()
+			}
+			if sourceErr != nil {
+				logger.Warnf(ctx, "Reparse source unavailable for knowledge %s: %v", knowledgeID, sourceErr)
+				if errors.Is(sourceErr, os.ErrNotExist) || strings.Contains(strings.ToLower(sourceErr.Error()), "resource not found") {
+					return nil, werrors.NewBadRequestError("源文件不存在或已不可访问，请重新上传文件后再重建知识")
+				}
+				return nil, werrors.NewServiceUnavailableError("源文件暂时无法访问，请稍后重试")
+			}
 		}
 		if tasksDequeued {
 			// ReplaceKnowledgeFile already pointed the row at a new file and is
