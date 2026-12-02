@@ -437,17 +437,17 @@ cmd_status() {
 
 cmd_logs() {
   check_docker; detect_compose; check_env_file
-  local tail_n=200 follow=true args=()
+  local tail_n=200 follow=true args=() user_tail=false user_since=false
   # 默认跟踪集；出现首个裸服务名即改为显式集合（勿依赖默认集长度判断）
   local svcs=(app docreader postgres) explicit=false
   while [[ $# -gt 0 ]]; do
     case "$1" in
       -n|--no-follow) follow=false ;;
       -f|--follow) follow=true ;;
-      --tail=*) args+=(--tail "${1#--tail=}") ;;
-      --tail) shift; args+=(--tail "$1") ;;
-      --since=*) args+=(--since "${1#--since=}") ;;
-      --since) shift; args+=(--since "$1") ;;
+      --tail=*) user_tail=true; args+=(--tail "${1#--tail=}") ;;
+      --tail) shift; user_tail=true; args+=(--tail "$1") ;;
+      --since=*) user_since=true; args+=(--since "${1#--since=}") ;;
+      --since) shift; user_since=true; args+=(--since "$1") ;;
       -h|--help) usage; exit 1 ;;
       -*) die "logs: 未知参数 $1" ;;
       *)
@@ -458,8 +458,11 @@ cmd_logs() {
     shift || true
   done
   local flag_args=()
-  if [[ "$follow" == true ]]; then flag_args+=(-f)
-  else flag_args+=(--tail "${tail_n}")
+  [[ "$follow" == true ]] && flag_args+=(-f)
+  # follow/快照模式均默认只取最近 tail_n 行，避免一次性刷出全部历史日志；
+  # 用户显式传 --tail 或 --since 时尊重用户意图，不追加默认 --tail
+  if [[ "$user_tail" == false && "$user_since" == false ]]; then
+    flag_args+=(--tail "${tail_n}")
   fi
   log "logs: ${svcs[*]} (follow=${follow})  Ctrl+C 退出日志，容器不停"
   exec "${DC[@]}" logs "${flag_args[@]}" "${args[@]:+${args[@]}}" "${svcs[@]}"
