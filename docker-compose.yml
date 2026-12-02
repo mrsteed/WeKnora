@@ -679,8 +679,8 @@ services:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     container_name: WeKnora-minio
     ports:
-      - "${MINIO_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${MINIO_PORT:-9009}:9000"
+      - "${MINIO_CONSOLE_PORT:-9010}:9001"
     environment:
       - MINIO_ROOT_USER=${MINIO_ACCESS_KEY_ID:-minioadmin}
       - MINIO_ROOT_PASSWORD=${MINIO_SECRET_ACCESS_KEY:-minioadmin}
