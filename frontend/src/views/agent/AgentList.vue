@@ -1547,7 +1547,7 @@ const handleEditorSuccess = (agent?: CustomAgent) => {
 }
 
 // 暴露创建方法供外部调用
-const ensureAgentCreateReady = async () => {
+const ensureAgentCreateReady = () => {
   if (!isReadyForAgent.value) {
     MessagePlugin.warning(t('contextualGuide.tenantModels.needChatModelFirst'))
     uiStore.openSettings('models')
@@ -1556,9 +1556,8 @@ const ensureAgentCreateReady = async () => {
   return true
 }
 
-const openCreateModal = async () => {
-  const ready = await ensureAgentCreateReady()
-  if (!ready) return false
+const openCreateModal = () => {
+  if (!ensureAgentCreateReady()) return false
   editingAgent.value = null
   editorMode.value = 'create'
   editorInitialSection.value = 'basic'
@@ -1568,9 +1567,8 @@ const openCreateModal = async () => {
 }
 
 // 创建智能体
-const handleCreateAgent = async () => {
-  const opened = await openCreateModal()
-  if (!opened) return
+const handleCreateAgent = () => {
+  if (!openCreateModal()) return
   markContextualGuideDone('agentList')
 }
 
