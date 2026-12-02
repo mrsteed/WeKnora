@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/golang-migrate/migrate/v4"
@@ -156,6 +157,11 @@ func RunMigrationsWithOptions(dsn string, opts MigrationOptions) error {
 	} else {
 		logger.Infof(ctx, "Current migration version: %d, dirty: %v", oldVersion, oldDirty)
 	}
+	if migrationsPath == "file://migrations/versioned" && opts.SQLiteDBPath == "" && oldVersion >= 119 && oldVersion <= 138 {
+		if err := checkCustomV083MigrationHistory(ctx, dsn, oldVersion); err != nil {
+			return captureMigrationFailure(m, err)
+		}
+	}
 
 	// If database is in dirty state, try to recover or return error
 	if oldDirty {
@@ -254,6 +260,32 @@ func RunMigrationsWithOptions(dsn string, opts MigrationOptions) error {
 		logger.Warnf(ctx, "Database is in dirty state! Manual intervention may be required.")
 	}
 
+	return nil
+}
+
+// checkCustomV083MigrationHistory distinguishes the shipped upstream ledger
+// from the old customization, which used versions 119–122 for different SQL.
+func checkCustomV083MigrationHistory(ctx context.Context, dsn string, version uint) error {
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return fmt.Errorf("open PostgreSQL for migration history check: %w", err)
+	}
+	defer db.Close()
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var upstream119, upstream120, upstream121 bool
+	err = db.QueryRowContext(ctx, `
+		SELECT to_regclass(format('%I.agent_prompts', current_schema())) IS NOT NULL
+		       AND to_regclass(format('%I.agent_run_suspensions', current_schema())) IS NOT NULL
+		       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'messages' AND column_name = 'run_state'),
+		       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'tenants' AND column_name = 'assistant_config'),
+		       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = 'kind')`).Scan(&upstream119, &upstream120, &upstream121)
+	if err != nil {
+		return fmt.Errorf("verify PostgreSQL migration history: %w", err)
+	}
+	if !upstream119 || (version >= 120 && !upstream120) || (version >= 121 && !upstream121) {
+		return fmt.Errorf("PostgreSQL migration history at %d does not match the upstream schema; inspect the database offline and use scripts/bridge-custom-v083-postgres.sql for a clean legacy custom database", version)
+	}
 	return nil
 }
 
