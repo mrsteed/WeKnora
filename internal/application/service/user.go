@@ -273,13 +273,24 @@ func shouldPromoteBootstrapSystemAdmin(
 	return true
 }
 
-// Login authenticates a user and returns tokens
+func (s *userService) resolveLoginUser(ctx context.Context, req *types.LoginRequest) (*types.User, error) {
+	if req.Email != "" {
+		return s.userRepo.GetUserByEmail(ctx, req.Email)
+	}
+	identifier := strings.TrimSpace(req.Identifier)
+	user, err := s.userRepo.GetUserByUsername(ctx, identifier)
+	if user != nil || (err != nil && !errors.Is(err, apprepo.ErrUserNotFound)) {
+		return user, err
+	}
+	return s.userRepo.GetUserByEmail(ctx, identifier)
+}
+
+// Login authenticates a user and returns tokens.
 func (s *userService) Login(ctx context.Context, req *types.LoginRequest) (*types.LoginResponse, error) {
 	logger.Info(ctx, "Start user login")
-	// Get user by email
-	user, err := s.userRepo.GetUserByEmail(ctx, req.Email)
+	user, err := s.resolveLoginUser(ctx, req)
 	if err != nil {
-		logger.Errorf(ctx, "Failed to get user by email: %v", err)
+		logger.Errorf(ctx, "Failed to resolve login user: %v", err)
 		return &types.LoginResponse{
 			Success: false,
 			Message: "Invalid email or password",

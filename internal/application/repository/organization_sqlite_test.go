@@ -18,6 +18,7 @@ func setupOrganizationSQLiteTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.Exec(`
 CREATE TABLE organizations (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, owner_id TEXT NOT NULL,
+    tenant_id INTEGER, parent_id TEXT, path TEXT DEFAULT '', level INTEGER DEFAULT 1, sort_order INTEGER DEFAULT 0,
     owner_tenant_id INTEGER NOT NULL DEFAULT 0, invite_code TEXT,
     require_approval BOOLEAN DEFAULT 0, invite_code_expires_at DATETIME,
     invite_code_validity_days INTEGER NOT NULL DEFAULT 7, avatar TEXT DEFAULT '',

@@ -62,29 +62,34 @@ func (c *InfoCommand) Execute(ctx context.Context, cmdCtx *CommandContext, _ []s
 	if cfg.KBSelectionMode == "all" {
 		kbs, err := c.kbService.ListKnowledgeBasesByTenantID(ctx, cmdCtx.TenantID)
 		if err == nil && len(kbs) > 0 {
+			count := 0
 			for _, kb := range kbs {
+				if !imCommandKBVisible(ctx, kb) {
+					continue
+				}
+				count++
 				sb.WriteString(fmt.Sprintf("  · %s\n", kb.Name))
 			}
-			sb.WriteString(fmt.Sprintf("  共 %d 个（全部启用）\n", len(kbs)))
+			sb.WriteString(fmt.Sprintf("  共 %d 个（全部启用）\n", count))
 		} else {
 			sb.WriteString("  全部启用\n")
 		}
-	} else if len(cfg.KnowledgeBases) > 0 {
+	} else if cfg.KBSelectionMode != "none" && len(cfg.KnowledgeBases) > 0 {
 		kbs, err := c.kbService.ListKnowledgeBasesByTenantID(ctx, cmdCtx.TenantID)
 		if err == nil {
 			nameMap := make(map[string]string, len(kbs))
 			for _, kb := range kbs {
-				nameMap[kb.ID] = kb.Name
+				if imCommandKBVisible(ctx, kb) {
+					nameMap[kb.ID] = kb.Name
+				}
 			}
 			for _, id := range cfg.KnowledgeBases {
-				label := id
-				if n, ok := nameMap[id]; ok {
-					label = n
+				if label, ok := nameMap[id]; ok {
+					sb.WriteString(fmt.Sprintf("  · %s\n", label))
 				}
-				sb.WriteString(fmt.Sprintf("  · %s\n", label))
 			}
 		} else {
-			sb.WriteString(fmt.Sprintf("  已选择 %d 个\n", len(cfg.KnowledgeBases)))
+			sb.WriteString("  暂时无法读取知识库\n")
 		}
 	} else {
 		sb.WriteString("  未配置\n")

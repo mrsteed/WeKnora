@@ -79,7 +79,7 @@ func newLiteTransferHarness(t *testing.T) *liteTransferHarness {
 	kgService, err := service.NewKnowledgeService(
 		cfg, kgRepository, nil, kbService, tenantRepository, nil,
 		chunkSvc, chunkRepository, tagRepository, nil,
-		localFiles, nil, nil, nil, syncExec, nil, nil, nil, nil,
+		localFiles, nil, nil, nil, nil, syncExec, nil, nil, nil, nil,
 		nil, // redisClient == nil
 		nil, nil, nil, nil, nil, nil, nil,
 	)
@@ -89,10 +89,10 @@ func newLiteTransferHarness(t *testing.T) *liteTransferHarness {
 	syncExec.RegisterHandler(types.TypeKnowledgeMove, kgService.ProcessKnowledgeMove)
 
 	kbHandler := handler.NewKnowledgeBaseHandler(
-		cfg, kbService, kgService, nil, nil, syncExec, nil, nil, localFiles, nil, nil,
+		cfg, kbService, kgService, nil, nil, nil, nil, syncExec, nil, nil, localFiles, nil, nil,
 	)
 	kgHandler := handler.NewKnowledgeHandler(
-		cfg, kgService, kbService, nil, nil, chunkSvc, nil, nil, syncExec, nil, nil,
+		cfg, kgService, kbService, nil, nil, nil, chunkSvc, nil, nil, syncExec, nil, nil,
 	)
 
 	r := gin.New()

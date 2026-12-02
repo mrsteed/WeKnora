@@ -9,8 +9,9 @@ import (
 
 // LoginRequest is the body for POST /api/v1/auth/login.
 type LoginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	Identifier string `json:"identifier,omitempty"`
+	Email      string `json:"email,omitempty"`
+	Password   string `json:"password"`
 }
 
 // LoginResponse is the body returned by POST /api/v1/auth/login.

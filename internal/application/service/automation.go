@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tencent/WeKnora/internal/agent/hitl"
 	"github.com/Tencent/WeKnora/internal/agent/policy"
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/automation"
 	apperrors "github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/event"
@@ -64,15 +65,16 @@ const (
 // AutomationService manages automations and runs them on schedule as their
 // owners. No credential is stored: each run reloads and rechecks the owner.
 type AutomationService struct {
-	db       *gorm.DB
-	agents   interfaces.CustomAgentService
-	users    interfaces.UserService
-	members  interfaces.TenantMemberService
-	tenants  interfaces.TenantService
-	messages interfaces.MessageService
-	grants   interfaces.AgentGrantRepository
-	notices  *NotificationService
-	models   interfaces.ModelService
+	db                *gorm.DB
+	agents            interfaces.CustomAgentService
+	users             interfaces.UserService
+	members           interfaces.TenantMemberService
+	tenants           interfaces.TenantService
+	messages          interfaces.MessageService
+	grants            interfaces.AgentGrantRepository
+	notices           *NotificationService
+	models            interfaces.ModelService
+	OrganizationScope access.OrganizationScope
 
 	sessions interfaces.SessionService
 	broker   *hitl.Broker

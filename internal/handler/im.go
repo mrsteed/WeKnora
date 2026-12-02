@@ -98,6 +98,10 @@ func (h *IMHandler) CreateIMChannel(c *gin.Context) {
 		Credentials: req.Credentials,
 		Enabled:     true,
 	}
+	caller := types.CallerFromContext(c.Request.Context())
+	if caller.UserID != "" && !types.IsSyntheticUserID(caller.UserID) {
+		channel.CreatedBy = caller.UserID
+	}
 	// The route guard passes an agent it cannot find in this workspace; both
 	// the agent and the file-saving KB must belong to the channel's workspace.
 	if err := h.imService.SetChannelAgentID(c.Request.Context(), channel, agentID); err != nil {
@@ -158,6 +162,10 @@ func (h *IMHandler) ListIMChannels(c *gin.Context) {
 		return
 	}
 
+	if !h.imService.ChannelAgentAccessible(c.Request.Context(), agentID, false) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "agent not found"})
+		return
+	}
 	channels, err := h.imService.ListChannelsByAgent(agentID, tenantID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list channels"})
@@ -183,7 +191,19 @@ func (h *IMHandler) ListAllIMChannels(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"data": channels})
+	allowedAgents := make(map[string]bool)
+	visible := make([]im.ChannelWithAgent, 0, len(channels))
+	for _, channel := range channels {
+		allowed, checked := allowedAgents[channel.AgentID]
+		if !checked {
+			allowed = h.imService.ChannelAgentAccessible(c.Request.Context(), channel.AgentID, false)
+			allowedAgents[channel.AgentID] = allowed
+		}
+		if allowed {
+			visible = append(visible, channel)
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"data": visible})
 }
 
 // UpdateIMChannel updates an IM channel.
@@ -216,7 +236,7 @@ func (h *IMHandler) UpdateIMChannel(c *gin.Context) {
 	}
 
 	channel, err := h.imService.GetChannelByIDAndTenant(channelID, tenantID)
-	if err != nil {
+	if err != nil || !h.canManageChannel(c, channel) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "channel not found"})
 		return
 	}
@@ -332,6 +352,11 @@ func (h *IMHandler) DeleteIMChannel(c *gin.Context) {
 		return
 	}
 
+	existing, err := h.imService.GetChannelByIDAndTenant(channelID, tenantID)
+	if err != nil || !h.canManageChannel(c, existing) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "channel not found"})
+		return
+	}
 	if err := h.imService.DeleteChannel(channelID, tenantID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete channel"})
 		return
@@ -367,6 +392,11 @@ func (h *IMHandler) ToggleIMChannel(c *gin.Context) {
 		return
 	}
 
+	existing, err := h.imService.GetChannelByIDAndTenant(channelID, tenantID)
+	if err != nil || !h.canManageChannel(c, existing) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "channel not found"})
+		return
+	}
 	channel, err := h.imService.ToggleChannel(channelID, tenantID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to toggle channel"})
@@ -374,6 +404,17 @@ func (h *IMHandler) ToggleIMChannel(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": channel})
+}
+
+func (h *IMHandler) canManageChannel(c *gin.Context, channel *im.IMChannel) bool {
+	ctx := c.Request.Context()
+	if channel == nil || !h.imService.ChannelAgentAccessible(ctx, channel.AgentID, true) {
+		return false
+	}
+	caller := types.CallerFromContext(ctx)
+	user, _ := ctx.Value(types.UserContextKey).(*types.User)
+	return channel.CreatedBy == "" || channel.CreatedBy == caller.UserID ||
+		caller.Role.HasPermission(types.TenantRoleOwner) || types.IsPlatformPrivilegedUser(user)
 }
 
 func writeIMCallbackACK(c *gin.Context, platform string) {

@@ -40,6 +40,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/agent/hitl"
 	"github.com/Tencent/WeKnora/internal/agent/operations"
 	"github.com/Tencent/WeKnora/internal/agent/tools"
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/application/repository"
 	dorisRepo "github.com/Tencent/WeKnora/internal/application/repository/retriever/doris"
 	elasticsearchRepoV7 "github.com/Tencent/WeKnora/internal/application/repository/retriever/elasticsearch/v7"
@@ -685,7 +686,16 @@ func BuildContainer(container *dig.Container) *dig.Container {
 
 	// HTTP handlers layer
 	logger.Debugf(ctx, "[Container] Registering HTTP handlers...")
-	must(container.Provide(handler.NewTenantHandler))
+	must(container.Provide(repository.NewOrgTreeRepository))
+	must(container.Provide(repository.NewTenantBootstrapRepository))
+	must(container.Provide(service.NewOrgTreeService))
+	must(container.Provide(service.NewKBVisibilityService))
+	must(container.Provide(service.NewAgentVisibilityService))
+	must(container.Provide(service.NewOrgProvisioningUserService))
+	must(container.Provide(service.NewTenantBootstrapService))
+	must(container.Provide(handler.NewOrgTreeHandler))
+	must(container.Provide(handler.NewExportHandler))
+	must(container.Provide(newTenantHandlerWithOrganizationTree))
 	must(container.Provide(handler.NewTenantMemberHandler))
 	must(container.Provide(handler.NewTenantInvitationHandler))
 	must(container.Provide(handler.NewAuditLogHandler))
@@ -740,6 +750,7 @@ func BuildContainer(container *dig.Container) *dig.Container {
 		collaboration *service.AgentCollaboration, automations *service.AutomationService,
 		sessionService interfaces.SessionService,
 		messages *handler.MessageHandler, gate *approval.Gate, streams interfaces.StreamManager,
+		kbs interfaces.KBVisibilityService, agents interfaces.AgentVisibilityService,
 	) {
 		rewind.SetSuspendedRuns(runs)
 		sessions.SetSuspendedRuns(broker, runs)
@@ -762,6 +773,7 @@ func BuildContainer(container *dig.Container) *dig.Container {
 			return collaboration.RecoverAnswered(ctx, p)
 		}
 		automations.Bind(sessionService, broker, runs, streams)
+		automations.OrganizationScope = access.OrganizationScope{KnowledgeBases: kbs, Agents: agents}
 		automations.Events = sessions.CollaborationEvents
 		automations.StopDelegation = collaboration.StopOwned
 		broker.SetRunHooks(runs.Hooks())
@@ -1129,6 +1141,9 @@ func initDatabase(cfg *config.Config) (*gorm.DB, error) {
 		// Run base migrations (all versioned migrations including embeddings)
 		// The embeddings migration will be conditionally executed based on skip_embedding parameter in DSN
 		if err := database.RunMigrationsWithOptions(migrateDSN, migrationOpts); err != nil {
+			if errors.Is(err, database.ErrLegacyPostgresHistory) {
+				return nil, err
+			}
 			// Log warning but don't fail startup - migrations might be handled externally
 			logger.Warnf(context.Background(), "Database migration failed: %v", err)
 			logger.Warnf(
@@ -2071,7 +2086,15 @@ func registerWebSearchProviders(registry *infra_web_search.Registry) {
 // registerIMService registers adapter factories, loads enabled channels, and
 // wires the process-lifetime shutdown hook. Each platform's factory lives in
 // its own subpackage to keep this file focused on wiring.
-func registerIMService(imService *imPkg.Service, cleaner interfaces.ResourceCleaner) {
+func registerIMService(
+	imService *imPkg.Service,
+	cleaner interfaces.ResourceCleaner,
+	kbs interfaces.KBVisibilityService,
+	agents interfaces.AgentVisibilityService,
+	users interfaces.UserService,
+	members interfaces.TenantMemberService,
+) {
+	imService.ConfigureOrganizationScope(access.OrganizationScope{KnowledgeBases: kbs, Agents: agents}, users, members)
 	imService.RegisterAdapterFactory("wecom", wecom.NewFactory())
 	imService.RegisterAdapterFactory("feishu", feishu.NewFactory(feishu.RegionFeishu))
 	// Lark is Feishu's international cloud: same adapter, different host/tenant.

@@ -173,3 +173,10 @@ type AuthTokenRepository interface {
 	// RevokeTokensByUserID revokes all tokens for a user
 	RevokeTokensByUserID(ctx context.Context, userID string) error
 }
+
+// OrgProvisioningUserService handles user identity inside the local organization tree.
+type OrgProvisioningUserService interface {
+	UserService
+	GetUserByPhone(ctx context.Context, phone string) (*types.User, error)
+	CreateUserByAdmin(ctx context.Context, req *types.CreateUserInOrgRequest, tenantID uint64) (*types.User, error)
+}

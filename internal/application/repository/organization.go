@@ -43,7 +43,7 @@ func (r *organizationRepository) Create(ctx context.Context, org *types.Organiza
 // GetByID gets an organization by ID
 func (r *organizationRepository) GetByID(ctx context.Context, id string) (*types.Organization, error) {
 	var org types.Organization
-	if err := r.db.WithContext(ctx).Where("id = ?", id).First(&org).Error; err != nil {
+	if err := r.db.WithContext(ctx).Where("id = ? AND tenant_id IS NULL", id).First(&org).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrOrganizationNotFound
 		}
@@ -55,7 +55,7 @@ func (r *organizationRepository) GetByID(ctx context.Context, id string) (*types
 // GetByInviteCode gets an organization by invite code (returns ErrInviteCodeExpired if code has expired)
 func (r *organizationRepository) GetByInviteCode(ctx context.Context, inviteCode string) (*types.Organization, error) {
 	var org types.Organization
-	if err := r.db.WithContext(ctx).Where("invite_code = ?", inviteCode).First(&org).Error; err != nil {
+	if err := r.db.WithContext(ctx).Where("invite_code = ? AND tenant_id IS NULL", inviteCode).First(&org).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrInviteCodeNotFound
 		}
@@ -73,7 +73,7 @@ func (r *organizationRepository) ListByTenantID(ctx context.Context, tenantID ui
 
 	err := r.db.WithContext(ctx).
 		Joins("JOIN organization_tenant_members otm ON otm.organization_id = organizations.id").
-		Where("otm.tenant_id = ?", tenantID).
+		Where("otm.tenant_id = ? AND organizations.tenant_id IS NULL", tenantID).
 		Order("organizations.created_at DESC").
 		Find(&orgs).Error
 
@@ -89,7 +89,7 @@ func (r *organizationRepository) ListSearchable(ctx context.Context, query strin
 		limit = 20
 	}
 	var orgs []*types.Organization
-	q := r.db.WithContext(ctx).Where("searchable = ?", true)
+	q := r.db.WithContext(ctx).Where("searchable = ? AND tenant_id IS NULL", true)
 	if query != "" {
 		pattern := "%" + escapeLikeKeyword(query) + "%"
 		// 支持按名称、描述或空间 ID 搜索，便于区分同名空间
@@ -116,14 +116,14 @@ func (r *organizationRepository) ListSearchable(ctx context.Context, query strin
 
 // Update updates an organization (Select ensures zero values like invite_code_validity_days=0 are persisted)
 func (r *organizationRepository) Update(ctx context.Context, org *types.Organization) error {
-	return r.db.WithContext(ctx).Model(&types.Organization{}).Where("id = ?", org.ID).
+	return r.db.WithContext(ctx).Model(&types.Organization{}).Where("id = ? AND tenant_id IS NULL", org.ID).
 		Select("name", "description", "avatar", "require_approval", "searchable", "invite_code_validity_days", "member_limit", "updated_at").
 		Updates(org).Error
 }
 
 // Delete soft deletes an organization
 func (r *organizationRepository) Delete(ctx context.Context, id string) error {
-	return r.db.WithContext(ctx).Where("id = ?", id).Delete(&types.Organization{}).Error
+	return r.db.WithContext(ctx).Where("id = ? AND tenant_id IS NULL", id).Delete(&types.Organization{}).Error
 }
 
 // AddTenantMember inserts a new (org, tenant) membership row. Returns
@@ -272,7 +272,7 @@ func (r *organizationRepository) UpdateInviteCode(ctx context.Context, orgID str
 	updates := map[string]interface{}{"invite_code": inviteCode, "invite_code_expires_at": expiresAt}
 	return r.db.WithContext(ctx).
 		Model(&types.Organization{}).
-		Where("id = ?", orgID).
+		Where("id = ? AND tenant_id IS NULL", orgID).
 		Updates(updates).Error
 }
 

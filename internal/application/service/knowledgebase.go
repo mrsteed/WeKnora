@@ -626,6 +626,11 @@ func (s *knowledgeBaseService) UpdateKnowledgeBase(ctx context.Context,
 	}
 
 	// Update the knowledge base properties
+	if visibility, ok := access.ResourceVisibilityFromContext(ctx); ok {
+		kb.Visibility = visibility.Visibility
+		kb.OrganizationID = visibility.OrganizationID
+		changedFields = append(changedFields, "visibility")
+	}
 	kb.Name = name
 	kb.Description = description
 	if config != nil {

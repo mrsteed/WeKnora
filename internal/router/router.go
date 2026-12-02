@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/Tencent/WeKnora/internal/agent/operations"
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/application/service"
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/handler"
@@ -22,6 +24,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/mcpserver"
 	"github.com/Tencent/WeKnora/internal/middleware"
 	"github.com/Tencent/WeKnora/internal/tracing/langfuse"
+	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 
 	_ "github.com/Tencent/WeKnora/docs" // swagger docs
@@ -84,6 +87,11 @@ type RouterParams struct {
 	UserFavoriteHandler          *handler.UserResourceFavoriteHandler
 	SkillHandler                 *handler.SkillHandler
 	OrganizationHandler          *handler.OrganizationHandler
+	OrgTreeHandler               *handler.OrgTreeHandler
+	ExportHandler                *handler.ExportHandler
+	OrgTreeService               interfaces.OrgTreeService
+	KBVisibilityService          interfaces.KBVisibilityService
+	AgentVisibilityService       interfaces.AgentVisibilityService
 	IMHandler                    *handler.IMHandler
 	EmbedChannelHandler          *handler.EmbedChannelHandler
 	EmbedChannelService          interfaces.EmbedChannelService
@@ -211,6 +219,15 @@ func NewRouter(params RouterParams) *gin.Engine {
 
 	// 认证中间件
 	r.Use(middleware.Auth(params.TenantService, params.UserService, params.TenantMemberService, params.TenantAPIKeyService, params.Config))
+	scope := access.OrganizationScope{
+		KnowledgeBases: params.KBVisibilityService,
+		Agents:         params.AgentVisibilityService,
+		Tree:           params.OrgTreeService,
+	}
+	r.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(access.WithOrganizationScope(c.Request.Context(), scope))
+		c.Next()
+	})
 
 	// 文件服务：统一代理本地/MinIO/COS/TOS存储后端（需要认证）
 	serveFilesWithResources(r, params.FileService, params.StorageBackendResolver, params.ResourceCatalog)
@@ -316,6 +333,12 @@ func NewRouter(params RouterParams) *gin.Engine {
 		RegisterInitializationRoutes(v1, params.InitializationHandler, rbacGuards)
 		params.SystemHandler.BindDeploymentCapabilities(deploymentCapabilitiesFromRouter(params))
 		RegisterSystemRoutes(v1, params.SystemHandler, rbacGuards)
+		if params.ExportHandler != nil {
+			exports := v1.Group("/export", rbacGuards.Viewer())
+			exports.GET("/capabilities", params.ExportHandler.ExportCapabilities)
+			exports.POST("/document", params.ExportHandler.ExportDocument)
+			exports.POST("/html", params.ExportHandler.ExportHTML)
+		}
 		RegisterSystemAdminRoutes(v1, params.SystemHandler, params.AuditLogHandler, rbacGuards)
 		RegisterMCPServiceRoutes(v1, params.MCPServiceHandler, params.MCPCredentialsHandler, params.MCPOAuthHandler, rbacGuards)
 		RegisterWebSearchRoutes(v1, params.WebSearchHandler, rbacGuards)
@@ -326,6 +349,12 @@ func NewRouter(params RouterParams) *gin.Engine {
 		RegisterUserFavoriteRoutes(v1, params.UserFavoriteHandler, rbacGuards)
 		RegisterSkillRoutes(v1, params.SkillHandler, rbacGuards)
 		RegisterOrganizationRoutes(v1, params.OrganizationHandler, rbacGuards)
+		if params.OrgTreeHandler != nil {
+			organizationUsers := v1.Group("", rbacGuards.Viewer())
+			RegisterOrgTreeRoutes(organizationUsers, params.OrgTreeHandler)
+			organizationUsers.GET("/my-organizations", params.OrgTreeHandler.GetMyOrganizations)
+			RegisterOrgTreeSuperAdminRoutes(organizationUsers.Group("", requireOrgTreePlatformAdmin), params.OrgTreeHandler)
+		}
 		RegisterIMChannelRoutes(v1, params.IMHandler, rbacGuards)
 		RegisterEmbedChannelRoutes(v1, params.EmbedChannelHandler, rbacGuards)
 		RegisterMCPEndpointRoutes(v1, params.MCPEndpointHandler, rbacGuards)
@@ -375,4 +404,48 @@ func trustedProxies() []string {
 		}
 	}
 	return proxies
+}
+
+// RegisterOrgTreeRoutes registers org-tree management routes.
+// Fine-grained permission checks are enforced inside OrgTreeHandler.
+func RegisterOrgTreeRoutes(r *gin.RouterGroup, orgTreeHandler *handler.OrgTreeHandler) {
+	if orgTreeHandler == nil {
+		return
+	}
+	orgTree := r.Group("/org-tree")
+	{
+		orgTree.GET("/search-users", orgTreeHandler.SearchUsersForAssign)
+		orgTree.GET("", orgTreeHandler.GetOrgTree)
+		orgTree.POST("", orgTreeHandler.CreateOrgNode)
+		orgTree.GET("/:id", orgTreeHandler.GetOrgNode)
+		orgTree.PUT("/:id", orgTreeHandler.UpdateOrgNode)
+		orgTree.DELETE("/:id", orgTreeHandler.DeleteOrgNode)
+		orgTree.POST("/:id/move", orgTreeHandler.MoveOrgNode)
+		orgTree.GET("/:id/members", orgTreeHandler.ListOrgMembers)
+		orgTree.POST("/:id/members", orgTreeHandler.AssignUser)
+		orgTree.POST("/:id/create-user", orgTreeHandler.CreateUserInOrg)
+		orgTree.PUT("/:id/users/:user_id", orgTreeHandler.UpdateUserInOrg)
+		orgTree.DELETE("/:id/members/:user_id", orgTreeHandler.RemoveUser)
+		orgTree.PUT("/:id/admin", orgTreeHandler.SetOrgAdmin)
+	}
+}
+
+// Legacy organization admins remain privileged on the custom routes. The
+// upstream system administration routes keep their own authentication guard.
+func requireOrgTreePlatformAdmin(c *gin.Context) {
+	user, _ := c.Request.Context().Value(types.UserContextKey).(*types.User)
+	if !types.IsPlatformPrivilegedUser(user) {
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "organization platform administrator required"})
+		return
+	}
+	c.Next()
+}
+
+// RegisterOrgTreeSuperAdminRoutes registers org-tree routes that require system admin privileges.
+func RegisterOrgTreeSuperAdminRoutes(r *gin.RouterGroup, orgTreeHandler *handler.OrgTreeHandler) {
+	if orgTreeHandler == nil {
+		return
+	}
+	r.PUT("/org-tree/super-admin", orgTreeHandler.SetSuperAdmin)
+	r.PUT("/org-tree/:id/users/:user_id/password", orgTreeHandler.UpdateUserPasswordInOrg)
 }

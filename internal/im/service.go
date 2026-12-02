@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	agenttools "github.com/Tencent/WeKnora/internal/agent/tools"
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/config"
 	apperrors "github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/event"
@@ -309,6 +310,10 @@ type Service struct {
 	tenantService  interfaces.TenantService
 	agentService   interfaces.CustomAgentService
 
+	organizationScope access.OrganizationScope
+	users             interfaces.UserService
+	tenantMembers     interfaces.TenantMemberService
+
 	// knowledgeService is used for saving IM file messages to knowledge bases.
 	knowledgeService interfaces.KnowledgeService
 
@@ -458,6 +463,58 @@ func withIMIdentity(ctx context.Context, channel *IMChannel, msg *IncomingMessag
 	// OAuth wait times out for every unauthorized service.
 	ctx = types.WithMCPOAuthNonInteractive(ctx)
 	return ctx
+}
+
+// ConfigureOrganizationScope binds resource authorization to the channel
+// owner while preserving the IM sender's independent session and OAuth identity.
+func (s *Service) ConfigureOrganizationScope(scope access.OrganizationScope, users interfaces.UserService, members interfaces.TenantMemberService) {
+	s.organizationScope = scope
+	s.users = users
+	s.tenantMembers = members
+}
+
+func (s *Service) channelResourceContext(ctx context.Context, channel *IMChannel) (context.Context, error) {
+	if s.tenantMembers == nil {
+		return ctx, nil
+	}
+	ctx = access.WithOrganizationScope(ctx, s.organizationScope)
+	caller := types.Caller{TenantID: channel.TenantID, UserID: channel.CreatedBy, Role: types.TenantRoleViewer}
+	if caller.UserID == "" {
+		// Older channels with no recorded owner can use only workspace-wide resources.
+		caller.UserID = "im-channel-without-owner"
+		return types.WithCaller(ctx, caller), nil
+	}
+	member, err := s.tenantMembers.GetMembership(ctx, caller.UserID, caller.TenantID)
+	if err != nil {
+		return ctx, err
+	}
+	if member == nil || member.Status != types.TenantMemberStatusActive {
+		return ctx, fmt.Errorf("channel owner is no longer an active workspace member")
+	}
+	caller.Role = member.Role
+	user, err := s.users.GetUserByID(ctx, caller.UserID)
+	if err != nil || user == nil || !user.IsActive {
+		return ctx, fmt.Errorf("channel owner is unavailable")
+	}
+	ctx = context.WithValue(ctx, types.UserContextKey, user)
+	return types.WithCaller(ctx, caller), nil
+}
+
+// ChannelAgentAccessible honors the local scope when showing or editing IM bindings.
+func (s *Service) ChannelAgentAccessible(ctx context.Context, agentID string, manage bool) bool {
+	scope := access.OrganizationScopeFromContext(ctx)
+	if scope.Agents == nil {
+		return true
+	}
+	agent, err := s.agentService.GetAgentByID(ctx, agentID)
+	if err != nil || agent == nil {
+		return false
+	}
+	if agent.IsBuiltin && manage {
+		return types.CallerFromContext(ctx).Role.HasPermission(types.TenantRoleAdmin)
+	}
+	allowed, err := scope.AgentPermission(ctx, agent, manage)
+	return err == nil && allowed
 }
 
 // imMCPAuthService identifies an OAuth-enabled MCP service that the IM user has
@@ -1796,21 +1853,21 @@ func (s *Service) HandleMessage(ctx context.Context, msg *IncomingMessage, chann
 	sessionCtx := context.WithValue(ctx, types.TenantInfoContextKey, tenant)
 	sessionCtx = withIMIdentity(sessionCtx, channel, msg)
 
-	// 2. Resolve or create a WeKnora session
+	sessionCtx, err = s.channelResourceContext(sessionCtx, channel)
+	if err != nil {
+		return fmt.Errorf("resolve IM resource scope: %w", err)
+	}
+	var customAgent *types.CustomAgent
+	if agentID != "" {
+		customAgent, err = s.agentService.GetAgentByID(sessionCtx, agentID)
+		if err != nil || customAgent == nil {
+			return fmt.Errorf("IM channel agent is unavailable")
+		}
+	}
+
 	channelSession, err := s.resolveSession(sessionCtx, msg, tenantID, agentID, channelID, channel.SessionMode)
 	if err != nil {
 		return fmt.Errorf("resolve session: %w", err)
-	}
-
-	// 3. Resolve custom agent (optional)
-	var customAgent *types.CustomAgent
-	if agentID != "" {
-		agent, err := s.agentService.GetAgentByID(sessionCtx, agentID)
-		if err != nil {
-			logger.Warnf(ctx, "[IM] Failed to get agent %s: %v, using default", agentID, err)
-		} else {
-			customAgent = agent
-		}
 	}
 
 	// ── Slash-command dispatch ──
@@ -3286,6 +3343,9 @@ func (s *Service) SetChannelAgentID(ctx context.Context, channel *IMChannel, age
 	if agent == nil || agent.TenantID != channel.TenantID {
 		return fmt.Errorf("agent not found")
 	}
+	if !s.ChannelAgentAccessible(ctx, agentID, true) {
+		return fmt.Errorf("agent is outside the caller's scope")
+	}
 	channel.AgentID = agentID
 	return nil
 }
@@ -3309,6 +3369,9 @@ func (s *Service) SetChannelKnowledgeBaseID(ctx context.Context, channel *IMChan
 	kb, err := s.kbService.GetKnowledgeBaseByIDOnly(ctx, kbID)
 	if err != nil || kb == nil || kb.TenantID != channel.TenantID {
 		return fmt.Errorf("knowledge base not found")
+	}
+	if _, err := access.OrganizationScopeFromContext(ctx).KBPermission(ctx, types.CallerFromContext(ctx), kbID, types.OrgRoleEditor); err != nil {
+		return fmt.Errorf("knowledge base is outside the caller's write scope")
 	}
 	channel.KnowledgeBaseID = kbID
 	return nil
@@ -3458,6 +3521,19 @@ func (s *Service) processDownloadedFileToKnowledgeBase(ctx context.Context, chan
 	}
 	kbCtx := context.WithValue(ctx, types.TenantIDContextKey, tenantID)
 	kbCtx = context.WithValue(kbCtx, types.TenantInfoContextKey, tenant)
+
+	kbCtx, err = s.channelResourceContext(withIMIdentity(kbCtx, channel, nil), channel)
+	if err != nil {
+		logger.Warnf(ctx, "[IM] Channel resource authorization failed: %v", err)
+		return
+	}
+	if _, err := access.OrganizationScopeFromContext(kbCtx).KBPermission(kbCtx, types.CallerFromContext(kbCtx), kbID, types.OrgRoleEditor); err != nil {
+		logger.Warnf(ctx, "[IM] Channel owner cannot write to bound knowledge base")
+		return
+	}
+	if channel.CreatedBy != "" {
+		kbCtx = context.WithValue(kbCtx, types.UserIDContextKey, channel.CreatedBy)
+	}
 
 	fileName := file.fileName
 	ext := fileExtension(fileName)

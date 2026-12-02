@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	"github.com/Tencent/WeKnora/internal/agent/tools"
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/logger"
+	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
 
@@ -84,6 +86,32 @@ func (c *SearchCommand) Execute(ctx context.Context, cmdCtx *CommandContext, arg
 		}
 	}
 
+	if access.OrganizationScopeFromContext(ctx).KnowledgeBases != nil {
+		if len(kbIDs) == 0 {
+			return &CommandResult{Content: "当前渠道没有可搜索的知识库。"}, nil
+		}
+		kbs, err := c.kbService.GetKnowledgeBasesByIDsOnly(ctx, kbIDs)
+		if err != nil {
+			return nil, fmt.Errorf("resolve channel knowledge bases: %w", err)
+		}
+		allowed := make(map[string]bool)
+		for _, kb := range kbs {
+			if imCommandKBVisible(ctx, kb) {
+				allowed[kb.ID] = true
+			}
+		}
+		var filtered []string
+		for _, id := range kbIDs {
+			if allowed[id] {
+				filtered = append(filtered, id)
+			}
+		}
+		if len(filtered) == 0 {
+			return &CommandResult{Content: "当前渠道没有可搜索的知识库。"}, nil
+		}
+		kbIDs = filtered
+	}
+
 	retrieval, err := c.sessionService.SearchKnowledge(ctx, kbIDs, nil, nil, query, nil)
 	if err != nil {
 		return nil, fmt.Errorf("search knowledge: %w", err)
@@ -133,4 +161,21 @@ func (c *SearchCommand) Execute(ctx context.Context, cmdCtx *CommandContext, arg
 	}
 
 	return &CommandResult{Content: sb.String()}, nil
+}
+
+// IM command results and metadata use the same local permissions as QA.
+func imCommandKBVisible(ctx context.Context, kb *types.KnowledgeBase) bool {
+	if kb == nil {
+		return false
+	}
+	scope := access.OrganizationScopeFromContext(ctx)
+	if scope.KnowledgeBases == nil {
+		return true
+	}
+	caller := types.CallerFromContext(ctx)
+	if caller.TenantID != kb.TenantID {
+		return false
+	}
+	_, err := scope.KBPermission(ctx, caller, kb.ID, types.OrgRoleViewer)
+	return err == nil
 }

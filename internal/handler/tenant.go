@@ -25,6 +25,11 @@ import (
 // Provides functionality for creating, retrieving, updating, and deleting tenants
 // through the REST API endpoints
 type TenantHandler struct {
+	invitationService interfaces.TenantInvitationService
+	orgTreeService    interfaces.OrgTreeService
+	orgTreeUsers      interfaces.OrgProvisioningUserService
+	bootstrapService  interfaces.TenantBootstrapService
+
 	service        interfaces.TenantService
 	apiKeyService  interfaces.TenantAPIKeyService
 	userService    interfaces.UserService
@@ -80,6 +85,19 @@ func NewTenantHandler(
 		systemSettingSvc: systemSettingSvc,
 		modelService:     modelService,
 	}
+}
+
+// ConfigureOrganizationTree connects local organization bootstrap to the tenant handler.
+func (h *TenantHandler) ConfigureOrganizationTree(
+	tree interfaces.OrgTreeService,
+	users interfaces.OrgProvisioningUserService,
+	bootstrap interfaces.TenantBootstrapService,
+	invitations interfaces.TenantInvitationService,
+) {
+	h.orgTreeService = tree
+	h.orgTreeUsers = users
+	h.bootstrapService = bootstrap
+	h.invitationService = invitations
 }
 
 // createTenantRequest is the JSON body for POST /tenants. Only fields a
@@ -248,7 +266,7 @@ func (h *TenantHandler) CreateTenant(c *gin.Context) {
 	}
 	apiKeyScope, hasAPIKeyScope := types.TenantAPIKeyScopeFromContext(ctx)
 	platformCaller := hasAPIKeyScope && apiKeyScope.IsPlatform()
-	catalogManager := caller.CanAccessAllTenants || platformCaller
+	catalogManager := types.HasCrossTenantAccessCapability(caller) || platformCaller
 
 	// Deployment-level policy: ordinary users may be restricted to joining
 	// existing workspaces by invitation. This check is authoritative; the

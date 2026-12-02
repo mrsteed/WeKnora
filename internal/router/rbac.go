@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/handler"
 	"github.com/Tencent/WeKnora/internal/middleware"
@@ -448,6 +449,43 @@ func (g *rbacGuards) SystemAdmin() gin.HandlerFunc {
 // did not create the KB get 403 (when enforcement is on).
 func (g *rbacGuards) OwnedKBOrAdmin() gin.HandlerFunc {
 	return middleware.RequireOwnershipOrRole(types.TenantRoleAdmin, g.kbCreator, g.cfg)
+}
+
+// Local organization managers can maintain resources without gaining
+// workspace-wide Admin privileges. Sharing routes keep the upstream guards.
+func (g *rbacGuards) ManageLocalKB() gin.HandlerFunc {
+	fallback := g.OwnedKBOrAdmin()
+	return func(c *gin.Context) {
+		ctx := c.Request.Context()
+		caller := types.CallerFromContext(ctx)
+		scope := access.OrganizationScopeFromContext(ctx)
+		if scope.KnowledgeBases != nil && caller.UserID != "" &&
+			!types.IsSyntheticUserID(caller.UserID) && caller.Role.HasPermission(types.TenantRoleContributor) {
+			if _, err := scope.KBPermission(ctx, caller, c.Param("id"), types.OrgRoleEditor); err == nil {
+				c.Next()
+				return
+			}
+		}
+		fallback(c)
+	}
+}
+
+func (g *rbacGuards) ManageLocalAgent() gin.HandlerFunc {
+	fallback := g.OwnedAgentOrAdmin()
+	return func(c *gin.Context) {
+		ctx := c.Request.Context()
+		caller := types.CallerFromContext(ctx)
+		scope := access.OrganizationScopeFromContext(ctx)
+		if scope.Agents != nil && caller.UserID != "" &&
+			!types.IsSyntheticUserID(caller.UserID) && caller.Role.HasPermission(types.TenantRoleContributor) {
+			allowed, err := scope.Agents.CanManageAgent(ctx, caller.UserID, caller.TenantID, c.Param("id"), false)
+			if err == nil && allowed {
+				c.Next()
+				return
+			}
+		}
+		fallback(c)
+	}
 }
 
 // OwnedKBOrAdminFromKbIDParam is the same matrix as OwnedKBOrAdmin but

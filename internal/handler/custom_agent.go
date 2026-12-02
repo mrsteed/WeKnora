@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Tencent/WeKnora/internal/agent/tools"
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/application/service"
 	"github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/im"
@@ -80,6 +81,9 @@ func NewCustomAgentHandler(
 
 // CreateAgentRequest defines the request body for creating an agent
 type CreateAgentRequest struct {
+	Visibility     string `json:"visibility,omitempty"`
+	OrganizationID string `json:"organization_id,omitempty"`
+
 	// Agent name
 	Name string `json:"name" binding:"required" extensions:"x-agent"`
 	// What the agent is for
@@ -92,6 +96,8 @@ type CreateAgentRequest struct {
 // the agent, its config included, is kept. The editor saves with PUT, which
 // replaces the whole config; this is for callers that change one setting.
 type PatchAgentRequest struct {
+	Visibility     *string `json:"visibility,omitempty"`
+	OrganizationID *string `json:"organization_id,omitempty"`
 	// Agent name
 	Name *string `json:"name" extensions:"x-agent"`
 	// What the agent is for
@@ -131,6 +137,15 @@ type PatchAgentRequest struct {
 // request that keeps the avatar.
 func (p PatchAgentRequest) apply(agent *types.CustomAgent) UpdateAgentRequest {
 	req := UpdateAgentRequest{Name: agent.Name, Description: agent.Description, Config: agent.Config}
+	if p.Visibility != nil || p.OrganizationID != nil {
+		req.Visibility, req.OrganizationID = agent.Visibility, agent.OrganizationID
+		if p.Visibility != nil {
+			req.Visibility = *p.Visibility
+		}
+		if p.OrganizationID != nil {
+			req.OrganizationID = *p.OrganizationID
+		}
+	}
 	if p.Name != nil {
 		req.Name = *p.Name
 	}
@@ -212,6 +227,9 @@ func validSelectionMode(mode *string) bool {
 
 // UpdateAgentRequest defines the request body for updating an agent
 type UpdateAgentRequest struct {
+	Visibility     string `json:"visibility,omitempty"`
+	OrganizationID string `json:"organization_id,omitempty"`
+
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Avatar travels as a pointer so an omitted field can be told apart from
@@ -271,11 +289,18 @@ func (h *CustomAgentHandler) CreateAgent(c *gin.Context) {
 	}
 
 	// Build agent object
+	visibility, orgID, err := validateAgentVisibility(ctx, req.Visibility, req.OrganizationID, "")
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
 	agent := &types.CustomAgent{
-		Name:        req.Name,
-		Description: req.Description,
-		Avatar:      req.Avatar,
-		Config:      req.Config,
+		Visibility:     visibility,
+		OrganizationID: orgID,
+		Name:           req.Name,
+		Description:    req.Description,
+		Avatar:         req.Avatar,
+		Config:         req.Config,
 	}
 	agent.EnsureCreationDefaults()
 	// The DB column (varchar(64)) has no application-level guard, so an
@@ -392,7 +417,16 @@ func (h *CustomAgentHandler) ListAgents(c *gin.Context) {
 	ctx := c.Request.Context()
 
 	// Get all agents for this tenant
-	agents, err := h.service.ListAgents(ctx)
+	caller := types.CallerFromContext(ctx)
+	visibility := access.OrganizationScopeFromContext(ctx).Agents
+	var agents []*types.CustomAgent
+	var err error
+	if visibility != nil && caller.UserID != "" && !types.IsSyntheticUserID(caller.UserID) {
+		user, _ := ctx.Value(types.UserContextKey).(*types.User)
+		agents, err = visibility.ListAccessibleAgents(ctx, caller.UserID, caller.TenantID, types.IsPlatformPrivilegedUser(user))
+	} else {
+		agents, err = h.service.ListAgents(ctx)
+	}
 	if err != nil {
 		logger.ErrorWithFields(ctx, err, nil)
 		// Reached only after the typed sentinels and *errors.AppError above, so
@@ -692,6 +726,18 @@ func (h *CustomAgentHandler) saveAgentUpdate(c *gin.Context, id string, req Upda
 		_ = c.Error(errors.NewInternalServerError("Failed to update agent"))
 		return
 	}
+	if allowed, err := access.OrganizationScopeFromContext(ctx).AgentPermission(ctx, existing, true); err != nil || !allowed {
+		_ = c.Error(errors.NewForbiddenError("Cannot manage this agent"))
+		return
+	}
+	if req.Visibility != "" && !existing.IsBuiltin {
+		visibility, orgID, err := validateAgentVisibility(ctx, req.Visibility, req.OrganizationID, existing.Visibility)
+		if err != nil {
+			_ = c.Error(err)
+			return
+		}
+		ctx = access.WithResourceVisibility(ctx, visibility, orgID)
+	}
 	if err := h.validateAgentASRModel(ctx, req.Config, existing.Config.ASRModelID); err != nil {
 		_ = c.Error(err)
 		return
@@ -804,6 +850,18 @@ func (h *CustomAgentHandler) DeleteAgent(c *gin.Context) {
 		return
 	}
 
+	if scope := access.OrganizationScopeFromContext(ctx); scope.Agents != nil {
+		agent, err := h.service.GetAgentByID(ctx, id)
+		if err != nil || agent == nil {
+			_ = c.Error(errors.NewNotFoundError("Agent not found"))
+			return
+		}
+		allowed, err := scope.AgentPermission(ctx, agent, true)
+		if err != nil || !allowed || agent.IsBuiltin {
+			_ = c.Error(errors.NewForbiddenError("Cannot delete this agent"))
+			return
+		}
+	}
 	if err := h.imService.DeleteChannelsByAgent(id, tenantID); err != nil {
 		logger.ErrorWithFields(ctx, err, map[string]interface{}{
 			"agent_id": id,
@@ -1188,5 +1246,30 @@ func authorizeAgentKnowledgeScope(ctx context.Context, cfg types.CustomAgentConf
 			return nil
 		}
 		return types.AuthorizeTenantAPIKeyKnowledgeBases(ctx, cfg.KnowledgeBases...)
+	}
+}
+
+// validateAgentVisibility keeps workspace-local organizations separate from
+// upstream collaboration organizations and rejects an out-of-scope target.
+func validateAgentVisibility(ctx context.Context, visibility, orgID, current string) (string, string, error) {
+	visibility = strings.TrimSpace(visibility)
+	switch visibility {
+	case "", types.AgentVisibilityPrivate:
+		return types.AgentVisibilityPrivate, "", nil
+	case types.AgentVisibilityGlobal:
+		user, _ := ctx.Value(types.UserContextKey).(*types.User)
+		if current != visibility && access.OrganizationScopeFromContext(ctx).Tree != nil &&
+			!types.IsPlatformPrivilegedUser(user) && !types.TenantRoleFromContext(ctx).HasPermission(types.TenantRoleAdmin) {
+			return "", "", errors.NewForbiddenError("Workspace-wide visibility requires an administrator")
+		}
+		return visibility, "", nil
+	case types.AgentVisibilityOrg:
+		orgID = strings.TrimSpace(orgID)
+		if !access.OrganizationScopeFromContext(ctx).CanSelectOrganization(ctx, orgID) {
+			return "", "", errors.NewForbiddenError("Organization is outside the current user's scope")
+		}
+		return visibility, orgID, nil
+	default:
+		return "", "", errors.NewBadRequestError("Invalid visibility")
 	}
 }

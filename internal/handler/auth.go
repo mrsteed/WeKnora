@@ -269,13 +269,13 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		c.Error(appErr)
 		return
 	}
-	email := secutils.SanitizeForLog(req.Email)
-
-	// Validate required fields
-	if req.Email == "" || req.Password == "" {
-		logger.Error(ctx, "Missing required login fields")
-		appErr := errors.NewValidationError("Email and password are required")
-		c.Error(appErr)
+	req.Identifier = strings.TrimSpace(req.Identifier)
+	if req.Identifier == "" && req.Email == "" {
+		c.Error(errors.NewValidationError("Username or email is required"))
+		return
+	}
+	if req.Identifier != "" && req.Email != "" && req.Identifier != req.Email {
+		c.Error(errors.NewValidationError("Conflicting login identifiers"))
 		return
 	}
 
@@ -297,7 +297,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	// User is already in the correct format from service
 
-	logger.Infof(ctx, "User logged in successfully, email: %s", email)
+	logger.Info(ctx, "User logged in successfully")
 	c.JSON(http.StatusOK, dto.NewAuthLoginResponse(response))
 }
 
@@ -681,8 +681,7 @@ func (h *AuthHandler) GetCurrentUser(c *gin.Context) {
 	// 同步返回当前用户的 memberships，让前端在页面刷新（仅命中 /auth/me）
 	// 后也能恢复 currentTenantRole，避免角色信息只在 login 那一刻可用。
 	memberships := h.userService.BuildLoginMemberships(ctx, user, tenant)
-	canCreateTenant := user.CanAccessAllTenants ||
-		resolveTenantSelfServiceCreationEnabled(ctx, h.configInfo, h.systemSettingSvc)
+	canCreateTenant := types.HasCrossTenantAccessCapability(user)
 	autoAcceptInvitation := h.systemSettingSvc != nil &&
 		h.systemSettingSvc.GetBool(ctx, "tenant.auto_accept_invitation", "WEKNORA_TENANT_AUTO_ACCEPT_INVITATION", false)
 	c.JSON(http.StatusOK, gin.H{

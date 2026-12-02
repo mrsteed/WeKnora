@@ -11,6 +11,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/agent"
 	"github.com/Tencent/WeKnora/internal/agent/hitl"
 	"github.com/Tencent/WeKnora/internal/agent/tools"
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/automation"
 	"github.com/Tencent/WeKnora/internal/event"
 	"github.com/Tencent/WeKnora/internal/logger"
@@ -208,7 +209,7 @@ func (s *AutomationService) ownerContext(ctx context.Context, a *types.Automatio
 	ctx = types.WithPrincipal(ctx, types.Principal{
 		Type: types.PrincipalWebUser, ID: a.OwnerUserID, ActingVia: types.AutomationActingVia(a.ID),
 	})
-	return ctx, nil
+	return access.WithOrganizationScope(ctx, s.OrganizationScope), nil
 }
 
 // runOnce executes run, or continues it from its answered approval.

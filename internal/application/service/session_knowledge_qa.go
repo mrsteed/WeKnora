@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tencent/WeKnora/internal/agent/tools"
+	"github.com/Tencent/WeKnora/internal/application/access"
 	chatpipeline "github.com/Tencent/WeKnora/internal/application/service/chat_pipeline"
 	"github.com/Tencent/WeKnora/internal/common"
 	apperrors "github.com/Tencent/WeKnora/internal/errors"
@@ -350,6 +351,41 @@ func (s *sessionService) resolveKnowledgeBasesFromAgent(
 		return nil
 	}
 
+	caller := types.CallerFromContext(ctx)
+	scope := access.OrganizationScopeFromContext(ctx)
+	checkLocalVisibility := scope.KnowledgeBases != nil && caller.TenantID == customAgent.TenantID
+	permissions := access.NewKBPermissions(ctx, s.kbShareService)
+	visible := func(kb *types.KnowledgeBase) bool {
+		if !checkLocalVisibility {
+			return true
+		}
+		ok, err := permissions.Check(kb.ID, kb.TenantID, types.OrgRoleViewer)
+		return err == nil && ok
+	}
+	configured := func() []string {
+		ids := customAgent.Config.KnowledgeBases
+		if !checkLocalVisibility || len(ids) == 0 {
+			return ids
+		}
+		kbs, err := s.knowledgeBaseService.GetKnowledgeBasesByIDsOnly(ctx, ids)
+		if err != nil {
+			logger.Warnf(ctx, "Failed to verify configured knowledge base scope: %v", err)
+			return nil
+		}
+		allowed := make(map[string]bool, len(kbs))
+		for _, kb := range kbs {
+			if kb != nil && visible(kb) {
+				allowed[kb.ID] = true
+			}
+		}
+		var filtered []string
+		for _, id := range ids {
+			if allowed[id] {
+				filtered = append(filtered, id)
+			}
+		}
+		return filtered
+	}
 	switch customAgent.Config.KBSelectionMode {
 	case "all":
 		// Authoritative capability filter for the runtime path. The frontend
@@ -377,7 +413,7 @@ func (s *sessionService) resolveKnowledgeBasesFromAgent(
 		kbIDs := make([]string, 0, len(allKBs))
 		ownSkipped := 0
 		for _, kb := range allKBs {
-			if !accept(kb) {
+			if !accept(kb) || !visible(kb) {
 				ownSkipped++
 				continue
 			}
@@ -404,7 +440,7 @@ func (s *sessionService) resolveKnowledgeBasesFromAgent(
 							if info == nil || info.KnowledgeBase == nil || kbIDSet[info.KnowledgeBase.ID] {
 								continue
 							}
-							if !accept(info.KnowledgeBase) {
+							if !accept(info.KnowledgeBase) || !visible(info.KnowledgeBase) {
 								sharedSkipped++
 								continue
 							}
@@ -428,7 +464,7 @@ func (s *sessionService) resolveKnowledgeBasesFromAgent(
 		return kbIDs
 	case "selected":
 		logger.Infof(ctx, "KBSelectionMode=selected: using %d configured knowledge bases", len(customAgent.Config.KnowledgeBases))
-		return customAgent.Config.KnowledgeBases
+		return configured()
 	case "none":
 		logger.Infof(ctx, "KBSelectionMode=none: no knowledge bases configured")
 		return nil
@@ -437,7 +473,7 @@ func (s *sessionService) resolveKnowledgeBasesFromAgent(
 		if len(customAgent.Config.KnowledgeBases) > 0 {
 			logger.Infof(ctx, "KBSelectionMode not set: using %d configured knowledge bases", len(customAgent.Config.KnowledgeBases))
 		}
-		return customAgent.Config.KnowledgeBases
+		return configured()
 	}
 }
 

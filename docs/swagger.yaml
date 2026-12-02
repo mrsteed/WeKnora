@@ -604,6 +604,7 @@ definitions:
     - 1008
     - 1009
     - 1010
+    - 1011
     - 2000
     - 2001
     - 2002
@@ -631,6 +632,7 @@ definitions:
     - ErrServiceUnavailable
     - ErrTimeout
     - ErrValidation
+    - ErrRequestTooLarge
     - ErrTenantNotFound
     - ErrTenantAlreadyExists
     - ErrTenantInactive
@@ -1031,6 +1033,8 @@ definitions:
       bot_identity:
         type: string
       created_at:
+        type: string
+      created_by:
         type: string
       credentials:
         type: object
@@ -2984,12 +2988,19 @@ definitions:
         description: Name of the agent
         type: string
         x-agent: true
+      organization_id:
+        description: OrganizationID scopes org-visible agents to one org-tree node.
+        type: string
       tenant_id:
         description: Tenant ID (composite primary key with ID)
         type: integer
       updated_at:
         type: string
         x-agent: true
+      visibility:
+        description: Visibility controls same-tenant visibility for local org-tree
+          scoped flows.
+        type: string
     type: object
   github_com_Tencent_WeKnora_internal_types.CustomAgentConfig:
     properties:
@@ -4768,6 +4779,16 @@ definitions:
         description: Creation time of the knowledge
         type: string
         x-agent: true
+      created_by:
+        description: CreatedBy stores the internal user ID that uploaded or created
+          this knowledge entry.
+        type: string
+      created_by_nickname:
+        description: |-
+          CreatedByNickname is the resolved display name of CreatedBy. It is
+          derived from CreatedBy at read time and is never persisted, so the
+          creator_id axis stays the single source of truth.
+        type: string
       custom_metadata:
         description: |-
           CustomMetadata is user-authored descriptive metadata. It is deliberately
@@ -5032,6 +5053,9 @@ definitions:
         type: string
         x-agent: true
         x-agent-required: true
+      organization_id:
+        description: OrganizationID scopes org-visible KBs to one org-tree node.
+        type: string
       pinned_at:
         description: |-
           PinnedAt records when the current caller pinned this knowledge
@@ -5111,6 +5135,10 @@ definitions:
           KB update path, which omits this field from its update DTO.
         type: string
         x-agent: vector_store_id
+      visibility:
+        description: Visibility controls same-tenant visibility for local org-tree
+          scoped flows.
+        type: string
       vlm_config:
         allOf:
         - $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VLMConfig'
@@ -5666,12 +5694,15 @@ definitions:
   github_com_Tencent_WeKnora_internal_types.LoginRequest:
     properties:
       email:
+        description: Legacy email-only clients.
+        type: string
+      identifier:
+        description: Username or email.
         type: string
       password:
         minLength: 6
         type: string
     required:
-    - email
     - password
     type: object
   github_com_Tencent_WeKnora_internal_types.LoginResponse:
@@ -5876,6 +5907,11 @@ definitions:
         x-agent: true
         x-agent-max-bytes: "800000"
         x-agent-required: true
+      folder_path:
+        description: |-
+          FolderPath optionally places the new manual entry into a named folder.
+          Empty (or missing) means the knowledge base root.
+        type: string
       process_config:
         $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.KnowledgeProcessOverrides'
       status:
@@ -6851,12 +6887,16 @@ definitions:
     type: object
   github_com_Tencent_WeKnora_internal_types.OrgMemberRole:
     enum:
+    - owner
     - admin
+    - contributor
     - editor
     - viewer
     type: string
     x-enum-varnames:
+    - OrgRoleOwner
     - OrgRoleAdmin
+    - OrgRoleContributor
     - OrgRoleEditor
     - OrgRoleViewer
   github_com_Tencent_WeKnora_internal_types.Organization:
@@ -6886,6 +6926,9 @@ definitions:
       invite_code_validity_days:
         description: 'Invite link validity in days: 0=never, 1/7/30'
         type: integer
+      level:
+        description: Tree depth level (1 = top-level).
+        type: integer
       member_limit:
         description: Max members allowed; 0 means no limit
         type: integer
@@ -6896,6 +6939,9 @@ definitions:
       name:
         description: Name of the organization
         type: string
+      org_tenant_id:
+        description: OrgTenantID is the tenant that owns the org-tree node.
+        type: integer
       owner:
         allOf:
         - $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.User'
@@ -6912,6 +6958,12 @@ definitions:
           the org can never be orphaned even if the owner user later
           switches tenants or is soft-deleted. See migration 000046.
         type: integer
+      parent_id:
+        description: Parent organization ID; nil for top-level org-tree nodes.
+        type: string
+      path:
+        description: Materialized path for org-tree nodes.
+        type: string
       require_approval:
         description: Whether joining requires admin approval
         type: boolean
@@ -6923,6 +6975,9 @@ definitions:
         items:
           $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.KnowledgeBaseShare'
         type: array
+      sort_order:
+        description: SortOrder controls sibling ordering in the tree.
+        type: integer
       updated_at:
         description: Last updated time
         type: string
@@ -9555,10 +9610,16 @@ definitions:
       is_active:
         description: Whether the user is active
         type: boolean
+      is_super_admin:
+        description: Legacy platform-super-admin identity.
+        type: boolean
       is_system_admin:
         description: Whether the user is a system administrator (independent of workspace
           roles)
         type: boolean
+      phone:
+        description: Phone number available to organization administrators.
+        type: string
       preferences:
         allOf:
         - $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.UserPreferences'
@@ -9598,6 +9659,8 @@ definitions:
       is_active:
         type: boolean
         x-agent: true
+      is_super_admin:
+        type: boolean
       is_system_admin:
         type: boolean
         x-agent: true
@@ -11126,6 +11189,10 @@ definitions:
         description: Agent name
         type: string
         x-agent: true
+      organization_id:
+        type: string
+      visibility:
+        type: string
     required:
     - name
     type: object
@@ -11210,6 +11277,15 @@ definitions:
     - instruction
     - name
     - trigger
+    type: object
+  internal_handler.CreateKnowledgeFolderRequest:
+    properties:
+      path:
+        description: Path is the full slash-separated folder path, relative to the
+          KB root.
+        type: string
+    required:
+    - path
     type: object
   internal_handler.CreateKnowledgeFromURLRequest:
     properties:
@@ -11381,6 +11457,13 @@ definitions:
         type: string
         x-agent: true
     type: object
+  internal_handler.DeleteKnowledgeFolderRequest:
+    properties:
+      path:
+        type: string
+    required:
+    - path
+    type: object
   internal_handler.DeleteTagRequest:
     properties:
       exclude_ids:
@@ -11456,6 +11539,33 @@ definitions:
       rerank_id:
         description: ID of rerank model to use
         type: string
+    type: object
+  internal_handler.ExportDocumentRequest:
+    properties:
+      content:
+        description: Markdown content to export
+        type: string
+      filename_prefix:
+        description: Optional filename prefix
+        type: string
+      format:
+        description: 'Export format: "markdown", "pdf", "docx" or "xlsx"'
+        enum:
+        - markdown
+        - pdf
+        - docx
+        - xlsx
+        type: string
+    required:
+    - content
+    - format
+    type: object
+  internal_handler.ExportHTMLRequest:
+    properties:
+      content:
+        type: string
+    required:
+    - content
     type: object
   internal_handler.ExportResponse:
     properties:
@@ -12068,6 +12178,9 @@ definitions:
         type: string
         x-agent: true
         x-agent-required: true
+      organization_id:
+        description: OrganizationID scopes org-visible KBs to one org-tree node.
+        type: string
       pinned_at:
         description: |-
           PinnedAt records when the current caller pinned this knowledge
@@ -12154,6 +12267,10 @@ definitions:
       vector_store_source:
         type: string
       vector_store_status:
+        type: string
+      visibility:
+        description: Visibility controls same-tenant visibility for local org-tree
+          scoped flows.
         type: string
       vlm_config:
         allOf:
@@ -12830,6 +12947,8 @@ definitions:
         description: Agent name
         type: string
         x-agent: true
+      organization_id:
+        type: string
       rerank_model_id:
         description: Rerank model for knowledge retrieval; empty clears the selection
         type: string
@@ -12856,6 +12975,8 @@ definitions:
         type: string
         x-agent: true
         x-agent-max-bytes: "32000"
+      visibility:
+        type: string
       web_search_enabled:
         description: Whether the agent may search the web
         type: boolean
@@ -12952,6 +13073,8 @@ definitions:
         description: New name. Omit to keep the current one.
         type: string
         x-agent: true
+      organization_id:
+        type: string
       parser_engine:
         description: Engine name from knowledge_base.list_parser_engines; empty removes
           explicit routing for parser_file_types.
@@ -12986,6 +13109,8 @@ definitions:
         description: Summary model. model.list returns the ids.
         type: string
         x-agent: summary_model_id
+      visibility:
+        type: string
       vlm_config:
         allOf:
         - $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VLMConfig'
@@ -13763,6 +13888,10 @@ definitions:
         type: string
       name:
         type: string
+      organization_id:
+        type: string
+      visibility:
+        type: string
     type: object
   internal_handler.UpdateChunkRequest:
     properties:
@@ -13808,6 +13937,14 @@ definitions:
       description:
         type: string
       name:
+        type: string
+      organization_id:
+        description: OrganizationID scopes org-visible KBs to one org-tree node.
+        type: string
+      visibility:
+        description: |-
+          Visibility updates the same-tenant visibility scope. Empty means keep
+          the current value (ported from the mdev branch).
         type: string
       vlm_config:
         allOf:
@@ -18130,6 +18267,84 @@ paths:
       summary: 执行评估
       tags:
       - 评估
+  /export/capabilities:
+    get:
+      description: 返回后端支持的导出格式（检查 Chromium/pandoc 是否安装）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 导出能力信息
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 查询导出能力
+      tags:
+      - 导出
+  /export/document:
+    post:
+      consumes:
+      - application/json
+      description: 将 Markdown 内容导出为 Markdown、PDF、Word (DOCX) 或 XLSX 文件
+      parameters:
+      - description: 导出请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.ExportDocumentRequest'
+      produces:
+      - text/markdown
+      - application/pdf
+      - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      responses:
+        "200":
+          description: 导出的文件
+          schema:
+            type: file
+        "400":
+          description: 请求参数错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "500":
+          description: 导出失败
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 导出文档
+      tags:
+      - 导出
+  /export/html:
+    post:
+      consumes:
+      - application/json
+      description: 将 Markdown 转为带样式的 HTML（纯 Go 实现，无需外部工具）
+      parameters:
+      - description: Markdown 内容
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.ExportHTMLRequest'
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: HTML 内容
+          schema:
+            type: string
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: Markdown 转 HTML 预览
+      tags:
+      - 导出
   /faq/import/progress/{task_id}:
     get:
       consumes:
@@ -20499,6 +20714,48 @@ paths:
       tags:
       - 知识管理
   /knowledge-bases/{id}/knowledge/folders:
+    delete:
+      consumes:
+      - application/json
+      description: 仅删除不含真实文档的空文件夹（占位行）；目录非空时返回 409
+      parameters:
+      - description: 知识库ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 删除请求
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.DeleteKnowledgeFolderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 删除成功
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: 请求参数错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "409":
+          description: 目录非空
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 删除空文件夹
+      tags:
+      - 知识管理
     get:
       consumes:
       - application/json
@@ -20541,6 +20798,44 @@ paths:
         is documents with no folder and meta.total_document_count is every document.
         Sub-folders are not listed; filter knowledge.list by folder_path to look inside
         one.
+    post:
+      consumes:
+      - application/json
+      description: 在知识库侧边栏树中物化一个空文件夹；若该目录已含真实文档则幂等无副作用
+      parameters:
+      - description: 知识库ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 创建请求
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.CreateKnowledgeFolderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 创建成功
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: 请求参数错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 创建（或确保存在）空文件夹
+      tags:
+      - 知识管理
     put:
       consumes:
       - application/json

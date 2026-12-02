@@ -166,6 +166,15 @@ func (s *customAgentService) GetAgentByID(ctx context.Context, id string) (*type
 		return nil, err
 	}
 
+	if agent.TenantID == types.CallerFromContext(ctx).TenantID {
+		allowed, err := access.OrganizationScopeFromContext(ctx).AgentPermission(ctx, agent, false)
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			return nil, ErrAgentNotFound
+		}
+	}
 	agent.EnsureDefaults()
 	return agent, nil
 }
@@ -290,6 +299,10 @@ func (s *customAgentService) UpdateAgent(
 	}
 
 	// Update fields
+	if visibility, ok := access.ResourceVisibilityFromContext(ctx); ok {
+		existingAgent.Visibility = visibility.Visibility
+		existingAgent.OrganizationID = visibility.OrganizationID
+	}
 	existingAgent.Name = agent.Name
 	existingAgent.Description = agent.Description
 	// An absent avatar keeps the stored one; only a sent value replaces it.

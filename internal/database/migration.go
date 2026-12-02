@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -263,6 +264,9 @@ func RunMigrationsWithOptions(dsn string, opts MigrationOptions) error {
 	return nil
 }
 
+// ErrLegacyPostgresHistory signals a migration ledger that requires offline conversion.
+var ErrLegacyPostgresHistory = errors.New("PostgreSQL migration history does not match the upstream schema")
+
 // checkCustomV083MigrationHistory distinguishes the shipped upstream ledger
 // from the old customization, which used versions 119–122 for different SQL.
 func checkCustomV083MigrationHistory(ctx context.Context, dsn string, version uint) error {
@@ -284,7 +288,7 @@ func checkCustomV083MigrationHistory(ctx context.Context, dsn string, version ui
 		return fmt.Errorf("verify PostgreSQL migration history: %w", err)
 	}
 	if !upstream119 || (version >= 120 && !upstream120) || (version >= 121 && !upstream121) {
-		return fmt.Errorf("PostgreSQL migration history at %d does not match the upstream schema; inspect the database offline and use scripts/bridge-custom-v083-postgres.sql for a clean legacy custom database", version)
+		return fmt.Errorf("%w at version %d; inspect the database offline and use scripts/bridge-custom-v083-postgres.sql for a clean legacy custom database", ErrLegacyPostgresHistory, version)
 	}
 	return nil
 }

@@ -113,6 +113,10 @@ type User struct {
 	Username string `json:"username"   gorm:"type:varchar(100);uniqueIndex;not null"`
 	// Email address of the user
 	Email string `json:"email"      gorm:"type:varchar(255);uniqueIndex;not null"`
+	// Phone number available to organization administrators.
+	Phone string `json:"phone,omitempty" gorm:"type:varchar(20);default:null"`
+	// Legacy platform-super-admin identity.
+	IsSuperAdmin bool `json:"is_super_admin,omitempty" gorm:"default:false"`
 	// Hashed password of the user
 	PasswordHash string `json:"-"          gorm:"type:varchar(255);not null"`
 	// Avatar URL of the user
@@ -165,8 +169,9 @@ type AuthToken struct {
 
 // LoginRequest represents a login request
 type LoginRequest struct {
-	Email    string `json:"email"    binding:"required,email"`
-	Password string `json:"password" binding:"required,min=6"`
+	Identifier string `json:"identifier,omitempty"`                      // Username or email.
+	Email      string `json:"email,omitempty" binding:"omitempty,email"` // Legacy email-only clients.
+	Password   string `json:"password" binding:"required,min=6"`
 }
 
 type OIDCAuthURLResponse struct {
@@ -291,6 +296,7 @@ type UserInfo struct {
 	TenantID            uint64          `json:"tenant_id" extensions:"x-agent"`
 	IsActive            bool            `json:"is_active" extensions:"x-agent"`
 	CanAccessAllTenants bool            `json:"can_access_all_tenants"`
+	IsSuperAdmin        bool            `json:"is_super_admin,omitempty"`
 	IsSystemAdmin       bool            `json:"is_system_admin" extensions:"x-agent"`
 	Preferences         UserPreferences `json:"preferences"`
 	CreatedAt           time.Time       `json:"created_at" extensions:"x-agent"`
@@ -308,8 +314,40 @@ func (u *User) ToUserInfo() *UserInfo {
 		IsActive:            u.IsActive,
 		CanAccessAllTenants: u.CanAccessAllTenants,
 		IsSystemAdmin:       u.IsSystemAdmin,
+		IsSuperAdmin:        u.IsSuperAdmin,
 		Preferences:         u.Preferences,
 		CreatedAt:           u.CreatedAt,
 		UpdatedAt:           u.UpdatedAt,
 	}
+}
+
+type CreateUserInOrgRequest struct {
+	Username   string `json:"username" binding:"required,min=2,max=50"`
+	Email      string `json:"email"`
+	Phone      string `json:"phone"`
+	Password   string `json:"password" binding:"required,min=8,max=32"`
+	Role       string `json:"role" binding:"required"`
+	TenantRole string `json:"tenant_role,omitempty"`
+}
+
+// CreateUserInOrgResponse represents the response for creating a user in an organization.
+type CreateUserInOrgResponse struct {
+	Success bool      `json:"success"`
+	Message string    `json:"message,omitempty"`
+	User    *UserInfo `json:"user,omitempty"`
+}
+
+// UpdateUserInOrgRequest represents a request to update user information inside an organization.
+type UpdateUserInOrgRequest struct {
+	Username   string `json:"username" binding:"required,min=2,max=50"`
+	Email      string `json:"email"`
+	Phone      string `json:"phone"`
+	Role       string `json:"role"`
+	TenantRole string `json:"tenant_role,omitempty"`
+}
+
+// UpdateUserPasswordInOrgRequest represents a request to reset a user's login password.
+type UpdateUserPasswordInOrgRequest struct {
+	NewPassword     string `json:"new_password" binding:"required,min=8,max=32"`
+	ConfirmPassword string `json:"confirm_password" binding:"required,min=8,max=32"`
 }

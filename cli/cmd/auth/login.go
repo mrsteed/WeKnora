@@ -33,6 +33,7 @@ type LoginOptions struct {
 	WithToken   bool   // --with-token: read api key from stdin instead of prompting password
 	APIKey      string // populated by --with-token from stdin
 	Email       string
+	Identifier  string
 	Password    string
 	StdinReader io.Reader // override for tests
 }
@@ -72,7 +73,7 @@ func NewCmdLogin(f *cmdutil.Factory, runF func(context.Context, *LoginOptions, *
 	cmd := &cobra.Command{
 		Use:   "login",
 		Short: "Authenticate the active profile against its WeKnora server",
-		Long: `Authenticate the active profile by email + password (interactive prompt) or
+		Long: `Authenticate the active profile by username or email + password (interactive prompt) or
 pipe an API key with --with-token.
 
 ` + "`auth login`" + ` operates on the active profile (override with the global
@@ -206,17 +207,20 @@ func runLogin(ctx context.Context, opts *LoginOptions, fopts *cmdutil.FormatOpti
 		return persistAPIKey(opts, fopts, f, user)
 	}
 
-	// Interactive: prompt for email + password. svc is always set by now
+	// Interactive: prompt for username or email plus password. svc is always set by now
 	// (loginServiceFor returns non-nil because resolveActiveProfile guarantees
 	// a non-empty host).
-	if opts.Email == "" || opts.Password == "" {
+	if (opts.Email == "" && opts.Identifier == "") || opts.Password == "" {
 		p := f.Prompter()
-		if opts.Email == "" {
-			email, err := p.Input("Email", "")
+		if opts.Email == "" && opts.Identifier == "" {
+			identifier, err := p.Input("Username or email", "")
 			if err != nil {
-				return cmdutil.Wrapf(cmdutil.CodeInputMissingFlag, err, "email prompt")
+				return cmdutil.Wrapf(cmdutil.CodeInputMissingFlag, err, "login identifier prompt")
 			}
-			opts.Email = email
+			opts.Identifier = strings.TrimSpace(identifier)
+			if strings.Contains(opts.Identifier, "@") {
+				opts.Email = opts.Identifier
+			}
 		}
 		if opts.Password == "" {
 			pw, err := p.Password("Password")
@@ -227,7 +231,7 @@ func runLogin(ctx context.Context, opts *LoginOptions, fopts *cmdutil.FormatOpti
 		}
 	}
 
-	resp, err := svc.Login(ctx, sdk.LoginRequest{Email: opts.Email, Password: opts.Password})
+	resp, err := svc.Login(ctx, sdk.LoginRequest{Identifier: opts.Identifier, Email: opts.Email, Password: opts.Password})
 	if err != nil {
 		// Transport errors (connection refused, DNS failure) must not be
 		// surfaced as auth.bad_credential — credentials may be fine but the

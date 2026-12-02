@@ -83,9 +83,15 @@ func (p *KBPermissions) Check(kbID string, ownerTenantID uint64, required types.
 	if err := types.AuthorizeTenantAPIKeyKnowledgeBases(p.ctx, kbID); err != nil {
 		return false, err
 	}
-	if (p.caller.TenantID == ownerTenantID && required == types.OrgRoleViewer) ||
-		HasKBGrant(p.ctx, kbID, ownerTenantID, required) {
+	if HasKBGrant(p.ctx, kbID, ownerTenantID, required) {
 		return true, nil
+	}
+	if p.caller.TenantID == ownerTenantID && required == types.OrgRoleViewer {
+		_, err := OrganizationScopeFromContext(p.ctx).KBPermission(p.ctx, p.caller, kbID, required)
+		if err == ErrForbidden {
+			return false, nil
+		}
+		return err == nil, err
 	}
 	if p.caller.TenantID == 0 || p.caller.TenantID == ownerTenantID {
 		return false, nil
